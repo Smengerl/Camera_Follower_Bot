@@ -1,50 +1,60 @@
 import sys
 import select
-import logging
 
+import protocol
 from remote_logger import get_remote_logger
 logger = get_remote_logger(__name__)
+
+MAX_LINE_LENGTH = 32
 
 
 class InputReader:
     """Non-blocking stdin reader that returns the latest x,y pair or None.
-    
-    Also handles special commands like 'RELAX' for servo control.
+
+    Reads byte by byte: readline() would wait for the newline without a time limit and
+    stop the robot when the connection drops in the middle of a line.
     """
-    
+
+    def __init__(self, stream=None, ready=None):
+        self.stream = stream or sys.stdin.buffer
+        self._ready = ready or (lambda: self.stream in select.select([self.stream], [], [], 0)[0])
+        self._line = bytearray()
+        self._overlong = False
+
     @staticmethod
     def decode_line(line) -> tuple[int | None, int | None, bool | None]:
-        """Decode a line of positional data or a special command.
-        Returns:
-            - (x, y, False) when receiving valid positional data
-            - (None, None, True) for relax command
-            - (None, None, None) for invalid data
-        """
-        stripped = line.strip()
-        # Check for special commands
-        if stripped == "RELAX":
+        """protocol.decode_line() plus logging."""
+        decoded = protocol.decode_line(line)
+        if decoded == (None, None, None):
+            logger.warning(f"Invalid input data: '{line.strip()}'")
+        elif decoded[2]:
             logger.info("Received RELAX command from input.")
-            return None, None, True
-        # Try to decode as position data
-        try:
-            x_str, y_str = stripped.split(",")
-            x, y = int(x_str), int(y_str)
-            logger.debug(f"Decoded position from input: x={x}, y={y}")
-            return x, y, False
-        except Exception as e:
-            logger.warning(f"Invalid input data: '{line.strip()}'. Error: {e}")
+        return decoded
+
+    def _complete_lines(self):
+        """All lines that are complete by now; a partial one stays buffered."""
+        lines = []
+        while self._ready():
+            byte = self.stream.read(1)
+            if not byte:
+                break
+            if byte == b"\n":
+                if not self._overlong:
+                    lines.append("".join([chr(c) for c in self._line]))
+                self._line = bytearray()
+                self._overlong = False
+            elif len(self._line) < MAX_LINE_LENGTH:
+                self._line += byte
+            else:
+                self._overlong = True
+        return lines
+
+    def read_latest(self) -> tuple[int | None, int | None, bool | None]:
+        """Decode the latest complete line without blocking. A RELAX anywhere in the batch wins."""
+        lines = self._complete_lines()
+        if not lines:
             return None, None, None
-
-    @staticmethod
-    def read_latest() -> tuple[int | None, int | None, bool | None]:
-        """Read the latest line from stdin without blocking."""
-        latest_line = None
-        while sys.stdin in select.select([sys.stdin], [], [], 0)[0]:
-            latest_line = sys.stdin.readline()
-            logger.debug(f"Read line from stdin: {latest_line.strip()}")
-
-        if not latest_line:
-            logger.debug("No input received from stdin.")
-            return None, None, None
-
-        return InputReader.decode_line(latest_line)
+        for line in lines:
+            if line.strip() == protocol.RELAX:
+                return self.decode_line(line)
+        return self.decode_line(lines[-1])
