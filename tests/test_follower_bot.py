@@ -5,6 +5,8 @@ import types
 
 import pytest
 
+from rpi_pico_code import protocol
+
 ENABLE_PIN, MODE_PIN = 6, 7
 EYE_HOR, EYE_VER, NECK_HOR = 10, 11, 13
 
@@ -233,3 +235,50 @@ def test_tick_wraparound_during_a_cycle_does_not_stall_the_loop(bot):
 
     bot.run(30, script)
     assert cycles[-1] > 29 and max(b - a for a, b in zip(cycles, cycles[1:])) < 1
+
+
+def status_lines(out):
+    return [protocol.decode_status(line) for line in out.splitlines() if line.startswith("S:")]
+
+
+@pytest.mark.parametrize("mode_level, enable_level, state", [
+    (1, 1, "tracking"),
+    (1, 0, "off"),
+    (0, 1, "hold"),
+])
+def test_status_is_reported_in_every_mode(bot, capsys, mode_level, enable_level, state):
+    bot.levels[MODE_PIN], bot.levels[ENABLE_PIN] = mode_level, enable_level
+    bot.run(30)
+    lines = status_lines(capsys.readouterr().out)
+    assert len(lines) >= 2 and all(line[0] == state for line in lines)
+    assert lines[-1][1][0] == 90  # eyes horizontal
+
+
+@pytest.mark.parametrize("mode_level, enable_level", [(1, 0), (0, 1)])
+def test_relax_is_answered_while_disabled_and_in_hold(bot, capsys, mode_level, enable_level):
+    bot.levels[MODE_PIN], bot.levels[ENABLE_PIN] = mode_level, enable_level
+    bot.run(60, lambda t, c: (None, None, True) if t > 2 else (None, None, None))
+    assert bot.now < 30000
+    assert "ACK_RELAX" in capsys.readouterr().out
+
+
+def test_an_unfinished_line_does_not_stall_the_loop(bot):
+    stdin = bytearray(b"12,")
+
+    class Stdin:
+        def read(self, size):
+            assert stdin, "read() on an empty stream would block on the Pico"
+            chunk = bytes(stdin[:size])
+            del stdin[:size]
+            return chunk
+
+    cycles = []
+    real_reader = bot.fb.InputReader
+    bot.monkeypatch.setattr(bot.fb, "InputReader",
+                            lambda: real_reader(stream=Stdin(), ready=lambda: cycles.append(bot.now) or bool(stdin)))
+    bot.stop_ms = 3000
+    try:
+        bot.fb.main()
+    except _Stop:
+        pass
+    assert cycles[-1] > 2500 and not bot.errors

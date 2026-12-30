@@ -6,6 +6,7 @@ logger = get_remote_logger(__name__)
 
     
 from input_reader import InputReader
+import protocol
 from machine import Pin, PWM
 
 # --- Configuration ---
@@ -193,6 +194,12 @@ class ServoController:
         self.servo_neck_hor.relax()
         self.servo_neck_ver.relax()
 
+    def angles(self):
+        """Commanded angles in the order of protocol.encode_status()."""
+        return (self.servo_eyes_hor.target, self.servo_eyes_ver.target,
+                self.servo_left_lid.target, self.servo_right_lid.target,
+                self.servo_neck_hor.target, self.servo_neck_ver.target)
+
     def move_eyes(self, x_error, y_error):
         """Move eye servos based on x and y error values."""
         logger.info(f"Move eyes: x-error: {-x_error} / y-error: {y_error}")
@@ -333,6 +340,16 @@ def main():
         while True:
             cycle_start = monotonic_ms()
             mode = hw.get_mode()
+            # read and report in every mode: RELAX must be answered and nothing may pile up on the host
+            x_err, y_err, relax_cmd = reader.read_latest()
+            if relax_cmd:
+                logger.info("RELAX command received, exiting main loop")
+                break
+            if mode == Mode.HOLD:
+                state = protocol.HOLD
+            else:
+                state = protocol.TRACKING if hw.is_enabled() else protocol.OFF
+            print(protocol.encode_status(state, controller.angles()))
             if mode == Mode.HOLD:
                 controller.sweep()
             elif mode == Mode.AUTO:
@@ -343,17 +360,10 @@ def main():
                         controller.servo_eyes_hor.calibrate()
                         controller.servo_eyes_ver.calibrate()
                         eyes_initialized = True
-                    read_line = reader.read_latest()
-                    if read_line is not None:
-                        (x_err, y_err, relax_cmd) = read_line
-
-                        if relax_cmd is not None and relax_cmd:
-                            logger.info("RELAX command received, exiting main loop")
-                            break
-                        elif x_err is not None and y_err is not None:
-                            logger.debug(f"Received position error: {x_err},{y_err}")
-                            # move eyes/eyelids
-                            controller.move_eyes(x_err, y_err)
+                    if x_err is not None and y_err is not None:
+                        logger.debug(f"Received position error: {x_err},{y_err}")
+                        # move eyes/eyelids
+                        controller.move_eyes(x_err, y_err)
 
                     # random blink
                     if (blink_trigger_time == 0) or ticks_diff(monotonic_ms(), blink_trigger_time) > 0:
@@ -398,7 +408,7 @@ def main():
         # servos are actually de-energized. This is what the host's
         # SerialManager.send_relax_command() matches on. Must stay in sync with
         # the exact string checked there.
-        print("ACK_RELAX")
+        print(protocol.ACK_RELAX)
 
 
 if __name__ == "__main__":
