@@ -111,3 +111,31 @@ def test_eye_servos_stay_off_while_disabled_and_start_once_enabled(bot):
     bot.now = 0
     bot.run(3)
     assert EYE_HOR in bot.pulses and EYE_VER in bot.pulses
+
+
+def neck_angles(bot, seconds, eye_hor_at):
+    """Drive the horizontal eye angle directly and record the neck angle each cycle."""
+    seen = []
+
+    def script(t, controller):
+        controller.servo_eyes_hor.write(eye_hor_at(t))
+        seen.append((t, controller.servo_neck_hor.target))
+        return 0, 0, False
+
+    bot.run(seconds, script)
+    return seen
+
+
+def moved_at(seen):
+    return next(t for t, angle in seen if angle != 90)
+
+
+def test_neck_starts_after_the_delay(bot):
+    seen = neck_angles(bot, 4, lambda t: 120 if t >= 1.0 else 90)
+    assert 2.2 <= moved_at(seen) <= 2.8
+
+
+def test_neck_delay_restarts_after_a_short_deflection(bot):
+    # deflected 1.0-1.5 s (too short), centered, deflected again from 3.0 s
+    seen = neck_angles(bot, 6, lambda t: 120 if 1.0 <= t < 1.5 or t >= 3.0 else 90)
+    assert 4.2 <= moved_at(seen) <= 4.8

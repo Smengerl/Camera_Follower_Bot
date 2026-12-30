@@ -363,12 +363,6 @@ def main():
                     controller.lid_sync()
 
                     # decide if neck should move
-                    # FIXME(code-review): if the deflection drops back below
-                    # DEADZONE_NECK before NECK_DELAY_MS elapses, this block is
-                    # skipped while neck_flag stays True with a stale
-                    # neck_trigger_time. The next deflection then fires
-                    # neck_target() immediately with no debounce. Reset neck_flag
-                    # in an `else` branch when the deflection clears.
                     if (
                         abs(controller.servo_eyes_ver.target - controller.servo_eyes_ver.default) >= DEADZONE_NECK
                         or abs(controller.servo_eyes_hor.target - controller.servo_eyes_hor.default) >= DEADZONE_NECK
@@ -380,6 +374,8 @@ def main():
                         if neck_flag and (monotonic_ms() - neck_trigger_time) >= NECK_DELAY_MS:
                             controller.neck_target()
                             neck_flag = False
+                    else:
+                        neck_flag = False
 
                     controller.neck_smooth_move()
 
