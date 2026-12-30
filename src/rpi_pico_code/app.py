@@ -86,7 +86,7 @@ class App:
         self._hold({"eyes_hor": hor[1]})
         self._hold({"eyes_ver": ver[0]})
         self.hw.write({"eyes_ver": ver[2], "eyes_hor": hor[2]})
-        # TODO: the neck keeps its old goal and jumps there on the next cycle without speed limit,
+        # TODO (issue #17): the neck keeps its old goal and jumps there on the next cycle without speed limit,
         # because the time of the sweep counts as movement time.
         self.brain.rest()
 
