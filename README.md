@@ -70,7 +70,7 @@ It is designed for hobbyists and developers who want to build a camera-based tra
 ./scripts/test.sh
 ```
 
-4. Connect a microcontroller runnning micro python via USB to Serial and upload the files in `src/camera_follower_bot/rpi_pico_code/` to the device. Make sure to have `src/camera_follower_bot/rpi_pico_code/follower_bot.py` to be auto started (e.g. renaming it to main.py when uploaded). Reboot the microcontoller and leave it connected to your computer.
+4. Connect a microcontroller running MicroPython via USB and upload the files from `src/rpi_pico_code/` to the device: `input_reader.py`, `protocol.py`, `remote_logger.py`, and `follower_bot.py` renamed to `main.py` so that it starts automatically. The code uses the `logging` package from [micropython-lib](https://github.com/micropython/micropython-lib); install it on the device if your firmware does not include it. Reboot the microcontroller and leave it connected to your computer.
 
 5. Run the camera processor on your computer and point it to the model file:
 
