@@ -4,6 +4,7 @@ import cv2
 import mediapipe as mp
 from mediapipe import Image, ImageFormat
 from camera_follower_bot.serial_manager import SerialManager
+from camera_follower_bot import preview
 
 
 # ---------------------------
@@ -276,6 +277,11 @@ def main():
                         fontFace=cv2.FONT_HERSHEY_SIMPLEX,
                         fontScale=0.7,
                     )
+
+            # what the robot reports about itself, top right
+            status = serial_mgr.get_status()
+            if status:
+                preview.draw_robot(annotated, status, annotated.shape[1] - preview.ROBOT_WIDTH, 40)
 
             # Display the annotated frame
             cv2.imshow('Mediapipe Face Tracking', annotated)

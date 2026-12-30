@@ -51,12 +51,13 @@ class SerialManager:
                  min_backoff: float = 0.5, max_backoff: float = 30.0,
                  stdout_buffer_size: int = DEFAULT_STDOUT_BUFFER_SIZE,
                  device_reset_seconds: float = DEVICE_RESET_SECONDS,
-                 logger_instance=None):
+                 logger_instance=None, port_factory=None):
         global logger
         logger = logger_instance
         self.port = port
         self.baud = baud
         self.timeout = timeout
+        self.port_factory = port_factory  # replaces serial.Serial, for the simulated robot
         self.ser = None
         # backoff parameters
         self.min_backoff = min_backoff
@@ -82,8 +83,9 @@ class SerialManager:
     def connect(self):
         """Try to open the serial port once. Returns True if successful."""
         try:
-            self.ser = serial.Serial(self.port, self.baud, timeout=self.timeout,
-                                     write_timeout=WRITE_TIMEOUT_SECONDS)
+            open_port = self.port_factory or serial.Serial
+            self.ser = open_port(self.port, self.baud, timeout=self.timeout,
+                                 write_timeout=WRITE_TIMEOUT_SECONDS)
             # Don't block the caller (connect() runs in the camera main loop via
             # reconnect_if_needed()). Record when the board should be done
             # resetting; write() drops outgoing bytes until then.

@@ -36,12 +36,7 @@ class App:
             logger.info("RELAX command received, exiting main loop")
             return False
         if hold:
-            state = protocol.HOLD
-        else:
-            state = protocol.TRACKING if self.hw.is_enabled() else protocol.OFF
-        self.link.send(protocol.encode_status(state, self.hw.angles()))
-
-        if hold:
+            self._report(protocol.HOLD)  # before: the sweep blocks for many seconds
             self.sweep()
         elif self.hw.is_enabled():
             target = None
@@ -50,19 +45,25 @@ class App:
                 logger.debug(f"Received position error: {x_err},{y_err}")
                 logger.info(f"Move eyes: x-error: {-x_err} / y-error: {y_err}")
             self._move(target)
+            self._report(protocol.TRACKING)  # after the movement, so the host is not a cycle behind
             rest_s = tuning.CYCLE_TIME_S - (self.now() - started) / 1000.0
             if rest_s > 0:
                 self.clock.sleep(rest_s)
             self.hw.led_toggle()
         else:
             logger.info("Disabled")
+            self._report(protocol.OFF)
             self.clock.sleep(tuning.DISABLE_SLEEP_S)
         return True
+
+    def _report(self, state):
+        self.link.send(protocol.encode_status(state, self.hw.angles()))
 
     def _move(self, target):
         self.hw.write(self.brain.step(self.now(), target))
         if self.brain.blinking:
             logger.info("Blink eyes")
+            self._report(protocol.TRACKING)  # else the closed lids never show on the host
             self.clock.sleep(tuning.BLINK_TIME_S)
             self.hw.write(self.brain.after_blink(self.now()))
         if self.brain.neck_aimed:

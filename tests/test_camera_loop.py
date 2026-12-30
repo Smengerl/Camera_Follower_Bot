@@ -5,13 +5,22 @@ import re
 import numpy as np
 
 from camera_follower_bot import camera_processor as cp
-from camera_follower_bot import run_camera as rc
+from camera_follower_bot import serial_manager as sm
 
 
 def test_loop_sends_a_heartbeat_without_a_face(monkeypatch):
     calls = []
 
-    class Recorder(rc.DummySerialManager):
+    class Recorder(sm.SerialManager):
+        def connect(self):
+            return False
+
+        def reconnect_if_needed(self):
+            pass
+
+        def get_status(self):
+            return "tracking", (90, 90, 170, 40, 90, 90)  # makes the loop draw the robot
+
         def send_heartbeat(self):
             calls.append("heartbeat")
             return True
@@ -47,6 +56,7 @@ def test_loop_sends_a_heartbeat_without_a_face(monkeypatch):
     assert calls == ["heartbeat"] * 3
 
 
-def test_dummy_serial_manager_has_everything_the_loop_uses():
+def test_the_loop_only_uses_what_the_serial_manager_has():
     used = set(re.findall(r"serial_mgr\.(\w+)", inspect.getsource(cp)))
-    assert not [name for name in used if not hasattr(rc.DummySerialManager, name)]
+    manager = sm.SerialManager()
+    assert not [name for name in used if not hasattr(manager, name)]

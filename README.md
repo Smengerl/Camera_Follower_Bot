@@ -90,7 +90,8 @@ Running the `scripts/run_camera.sh` script you can pass the following parameters
 - `--serial-port` Serial device path (default: /dev/cu.usbmodem101)
 - `--baud` Serial baud rate (default: 115200)
 - `--camera-id` Camera device id for OpenCV (default: 0)
-- `--no-serial` Run without serial hardware, e.g. useful for testing (default: disabled)
+- `--simulate [mouse|script|webcam]` Run against a simulated robot instead of the serial port. With `mouse` (default) or `script` no camera and no face model are needed: `./scripts/run_camera.sh --simulate`, then move the mouse in the window. The frame shows what the robot's camera covers. With `webcam` the face found by your webcam is used.
+- `--sim-neck-ratio`, `--sim-delay` Simulation only: degrees of gaze per degree of neck servo (default 1.0) and camera delay in seconds (default 0)
 - `--rotate180` / `--no-rotate180` Rotate camera image by 180 degrees (default: enabled)
 - `--flip` / `--no-flip` Flip camera image horizontally (default: enabled)
 - `--log-level` Set logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL; default: INFO)

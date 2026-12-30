@@ -6,7 +6,7 @@ This script uses argparse to configure:
  - baud rate
  - model path
  - camera id
- - --no-serial flag to run without hardware (useful for testing)
+ - --simulate to run against a simulated robot (face from the mouse, a script or the webcam)
 
 It patches the `CameraProcessor` module at runtime so the existing
 `CameraProcessor.main()` can be used without modifying its signature.
@@ -24,7 +24,10 @@ def build_parser():
     p.add_argument('--baud', type=int, help='Serial baud rate')
     p.add_argument('--model-path', help='Path to the MediaPipe TFLite model')
     p.add_argument('--camera-id', type=int, help='Camera device id (integer passed to OpenCV)')
-    p.add_argument('--no-serial', action='store_true', help='Run without serial hardware (for testing)')
+    p.add_argument('--simulate', nargs='?', const='mouse', choices=['mouse', 'script', 'webcam'],
+                   help='Run against a simulated robot; the face comes from the mouse (default), a script or the webcam')
+    p.add_argument('--sim-neck-ratio', type=float, default=1.0, help='Simulation: degrees of gaze per degree of neck')
+    p.add_argument('--sim-delay', type=float, default=0.0, help='Simulation: camera delay in seconds')
     p.add_argument('--rotate180', dest='rotate180', default=None, action='store_true', help='Rotate camera image by 180 degrees (default: enabled)')
     p.add_argument('--no-rotate180', dest='rotate180', action='store_false', help='Do not rotate camera image by 180 degrees')
     p.add_argument('--flip', dest='flip', default=None, action='store_true', help='Flip camera image horizontally (default: enabled)')
@@ -32,51 +35,6 @@ def build_parser():
     p.add_argument('--log-level', choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'], help='Set logging level')
     p.add_argument('--log-file', help='Path to log file (default: stdout only)')
     return p
-
-
-class DummySerialManager:
-    """A no-op SerialManager used when --no-serial is selected.
-
-    Implements the minimal methods used by CameraProcessor so the
-    main loop runs but no data is sent.
-    """
-    port = baud = "none"  # shown by the camera loop while not connected
-
-    def __init__(self, *args, **kwargs):
-        pass
-
-    def connect(self):
-        return True
-
-    def reconnect_if_needed(self):
-        return None
-
-    def is_connected(self):
-        return False
-
-    def is_ready(self):
-        return False
-
-    def send_position(self, error_x, error_y):
-        if logger:
-            logger.debug(f"[no-serial] {error_x},{error_y}")
-        return True
-    
-    def send_heartbeat(self):
-        return False
-
-    def read_stdout(self):
-        return False
-    
-    def get_stdout_buffer(self, max_lines=None):
-        return []
-    
-    def clear_stdout_buffer(self):
-        pass
-    
-    def close(self):
-        """No-op close for dummy serial manager."""
-        pass
 
 
 def validate_model_path(path: str):
@@ -170,6 +128,15 @@ def main(argv=None):
     # Quick dependency check before importing heavy modules.
     check_dependencies()
 
+    if args.simulate:
+        from camera_follower_bot.sim import loop
+        from camera_follower_bot.sim.world import World
+        world = World(neck_ratio=args.sim_neck_ratio, delay_s=args.sim_delay)
+        if args.simulate != 'webcam':
+            # no camera and no face model needed
+            loop.run(args.simulate, world, loop.simulated_manager(logger=logger))
+            return
+
     # Import here so CLI parsing works quickly even if heavy deps are missing
     import camera_follower_bot.camera_processor as camera_processor
     import camera_follower_bot.serial_manager as SM
@@ -190,9 +157,9 @@ def main(argv=None):
         camera_processor.FLIP_CAMERA = args.flip
 
     # Patch SerialManager used within CameraProcessor
-    if args.no_serial:
-        logger.info("Running without serial hardware (no-serial mode)")
-        camera_processor.SerialManager = DummySerialManager
+    if args.simulate == 'webcam':
+        loop.WebcamSimulation.world = world
+        camera_processor.SerialManager = lambda: loop.simulated_manager(loop.WebcamSimulation, logger)
     else:
         if args.baud is not None:
             logger.info("Setting SERIAL_BAUD to %s", args.baud)
