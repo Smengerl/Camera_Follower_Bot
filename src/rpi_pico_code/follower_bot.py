@@ -12,8 +12,8 @@ from machine import Pin, PWM
 DEADZONE_EYE = 25 # Beyond this threshold of target movement from center position, eye servos will move
 DEADZONE_NECK = 20 # Beyond this threshold of eye movement from center position, a neck movement is triggered
 NECK_DELAY_MS = 1200 # Minimum wait time between two neck moves (ms)
-NECK_EYES_HOR_TRANSLATION = 1.25
-NECK_EYES_VER_TRANSLATION = 0.6
+NECK_HOR_SHARE = 0.6 # Part of the gaze direction the head takes over; the eyes cover the rest
+NECK_VER_SHARE = 0.6
 KP = 0.03
 
 CYCLE_TIME_S = 0.1  # Main loop min cycle time (s)
@@ -222,15 +222,13 @@ class ServoController:
         # 80  = 90  + (10-90)  * 0.5 * (1-x) +10 = 80  (x=0.5)
 
     def neck_target(self):
-        """Map eye movement (LR/UD) to base targets (but do not yet move the base); tweak multipliers as needed."""
+        """Set the neck targets from the gaze direction (but do not yet move the neck)."""
         logger.info("Move neck")
-        # FIXME(code-review): horizontal mapping is miscentered. Centered eyes
-        # (target 90) give neck_hor_target = int(90 * 1.25) = 112, not 90, so the
-        # head is driven off-center whenever the subject is straight ahead. Use
-        # the same offset form as the vertical axis below:
-        #   int(90 - ((90 - self.servo_eyes_hor.target) * NECK_EYES_HOR_TRANSLATION))
-        self.neck_hor_target = int(self.servo_eyes_hor.target * NECK_EYES_HOR_TRANSLATION)
-        self.neck_ver_target = int(90 - ((90 - self.servo_eyes_ver.target) * NECK_EYES_VER_TRANSLATION))
+        # the camera sits in the eyeball, so the face direction is neck + eye - 90, not the eye angle alone
+        gaze_hor = self.servo_neck_hor.target + self.servo_eyes_hor.target - 90
+        gaze_ver = self.servo_neck_ver.target + self.servo_eyes_ver.target - 90
+        self.neck_hor_target = int(round(90 + NECK_HOR_SHARE * (gaze_hor - 90)))
+        self.neck_ver_target = int(round(90 + NECK_VER_SHARE * (gaze_ver - 90)))
 
     def neck_smooth_move(self, speed_deg_per_s=NECK_SPEED_DEG_PER_S):
         """Smoothly move neck servos towards target positions."""
