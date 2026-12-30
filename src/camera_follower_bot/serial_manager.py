@@ -16,11 +16,12 @@ SERIAL_PORT = '/dev/cu.usbmodem101'
 SERIAL_BAUD = 115200
 DEFAULT_STDOUT_BUFFER_SIZE = 100  # Number of lines to keep in stdout buffer
 
-SERVO_RELAX_TIMEOUT_SECONDS = 2.0  # Timeout for servo relax acknowledgment
+# The robot falls asleep before it releases the servos and acknowledges; that takes up to 2 s.
+SERVO_RELAX_TIMEOUT_SECONDS = 3.0
 
-# Opening the port toggles DTR, which reboots most MicroPython boards. They
-# ignore serial input for roughly this long afterwards.
-DEVICE_RESET_SECONDS = 2.0
+# Short pause after opening the port. A Pico does not reboot then; raise this for
+# boards with an auto-reset circuit, which ignore input while they start.
+DEVICE_RESET_SECONDS = 0.2
 
 # A board that does not read must not block the camera loop.
 WRITE_TIMEOUT_SECONDS = 0.1
@@ -38,8 +39,8 @@ class SerialManager:
     reconnects in the background (timed checks), avoiding blocking the
     main camera loop.
 
-    After a (re)connect the board reboots; `is_ready()` reports when it is
-    safe to send, and outgoing writes are silently dropped until then. Reads
+    Right after a (re)connect outgoing writes are silently dropped for
+    `device_reset_seconds`; `is_ready()` reports when it is safe to send. Reads
     keep working during that window.
 
     Stdout tunneling: call `read_stdout()` to read available output from the
@@ -321,7 +322,7 @@ class SerialManager:
         """
         if self.is_connected() and self.ser is not None:
             # Try to relax servos before closing
-            self.send_relax_command(timeout=1.0)
+            self.send_relax_command()
             
             # Close the connection
             try:

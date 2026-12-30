@@ -4,7 +4,8 @@ Hardware, link, clock and random numbers are handed in, so this runs without `ma
 """
 import protocol
 from behaviour import tuning
-from behaviour.brain import Brain
+from behaviour.brain import Brain, SLEEP
+from behaviour.sweep import Sweep
 from remote_logger import get_remote_logger
 logger = get_remote_logger(__name__)
 
@@ -18,6 +19,12 @@ class App:
         self._ticks = clock.ticks_ms()
         self._elapsed_ms = 0
         self.brain = Brain(0, randint)
+        self.sweep = Sweep()
+        self._heard_ms = None  # last line from the host that counts as connection
+        self._goodbye = False  # RELAX received, ACK_RELAX still owed
+        self._relaxed = False
+        self._switched = None  # protocol.HOLD or protocol.OFF while a switch holds the behaviour
+        self._state = None
 
     def now(self):
         """Milliseconds since the start. Unlike the tick counter it does not wrap around."""
@@ -27,77 +34,96 @@ class App:
         return self._elapsed_ms
 
     def tick(self):
-        """One pass. False once the host has sent RELAX."""
+        """One pass of the loop, in every mode."""
         started = self.now()
         hold = self.hw.is_hold()
-        # read and report in every mode: RELAX must be answered and nothing may pile up on the host
-        x_err, y_err, relax = self.link.read_latest()
-        if relax:
-            logger.info("RELAX command received, exiting main loop")
-            return False
-        if hold:
-            self._report(protocol.HOLD)  # before: the sweep blocks for many seconds
-            self.sweep()
-        elif self.hw.is_enabled():
-            target = None
-            if x_err is not None and y_err is not None:
-                target = (x_err, y_err)
-                logger.debug(f"Received position error: {x_err},{y_err}")
-                logger.info(f"Move eyes: x-error: {-x_err} / y-error: {y_err}")
-            self._move(target)
-            self._report(protocol.TRACKING)  # after the movement, so the host is not a cycle behind
-            rest_s = tuning.CYCLE_TIME_S - (self.now() - started) / 1000.0
-            if rest_s > 0:
-                self.clock.sleep(rest_s)
-            self.hw.led_toggle()
+        target, connected = self._listen(started)
+        enabled = self.hw.is_enabled()
+
+        if hold or not enabled:
+            state = self._switched_off(started, connected, protocol.HOLD if hold else protocol.OFF)
         else:
-            logger.info("Disabled")
-            self._report(protocol.OFF)
-            self.clock.sleep(tuning.DISABLE_SLEEP_S)
-        return True
+            state = self._behave(started, target, connected)
 
-    def _report(self, state):
-        self.link.send(protocol.encode_status(state, self.hw.angles()))
+        self._report(state)
+        if self._goodbye and self._relaxed:
+            # Bare line without log prefix, sent only after the servos are off:
+            # SerialManager.send_relax_command() waits for exactly this.
+            self.link.send(protocol.ACK_RELAX)
+            self._goodbye = False
 
-    def _move(self, target):
-        self.hw.write(self.brain.step(self.now(), target))
-        if self.brain.blinking:
+        pause_s = tuning.CYCLE_TIME_S if enabled or hold else tuning.DISABLE_SLEEP_S
+        rest_s = pause_s - (self.now() - started) / 1000.0
+        if rest_s > 0:
+            self.clock.sleep(rest_s)
+        if enabled or hold:
+            self.hw.led_toggle()
+
+    def _listen(self, now_ms):
+        """(face error or None, whether a computer is there)."""
+        x, y, relax = self.link.read_latest()
+        target = None
+        if relax:
+            logger.info("RELAX command received")
+            self._heard_ms = None
+            self._goodbye = True
+            self.brain.goodbye()
+        elif relax is False:  # a position or a heartbeat
+            self._heard_ms = now_ms
+            if x is not None:
+                target = (x, y)
+                logger.debug(f"Received position error: {x},{y}")
+        connected = self._heard_ms is not None and now_ms - self._heard_ms < tuning.CONNECTION_TIMEOUT_MS
+        if connected:
+            self._goodbye = False  # someone is back before we were done
+        return target, connected
+
+    def _behave(self, now_ms, target, connected):
+        if self._switched:
+            self.brain.resume(now_ms, self.hw.angles(), after_sweep=self._switched == protocol.HOLD)
+            self._switched = None
+        if target:
+            logger.info(f"Move eyes: x-error: {-target[0]} / y-error: {target[1]}")
+        pose = self.brain.step(now_ms, target, connected)
+        if pose is None:
+            self._relax()
+        else:
+            self.hw.write(pose)
+            self._relaxed = False
+        if self.brain.blinked:
             logger.info("Blink eyes")
-            self._report(protocol.TRACKING)  # else the closed lids never show on the host
-            self.clock.sleep(tuning.BLINK_TIME_S)
-            self.hw.write(self.brain.after_blink(self.now()))
         if self.brain.neck_aimed:
             logger.info("Move neck")
+        return self.brain.state
 
-    def sweep(self):
-        """Servo test: move every servo to its limits and back. Blocks for one pass."""
-        logger.info("Sweep all servos")
-        self.hw.write({name: tuning.default(name) for name in tuning.SERVOS})
-        for name in ("neck_hor", "neck_ver", "lid_left", "lid_right"):
-            logger.info(f"Sweep test: {name}")
-            low, high, default = tuning.LIMITS[name]
-            self._hold({name: low})
-            self._hold({name: high})
-            self.hw.write({name: default})
+    def _switched_off(self, now_ms, connected, mode):
+        """Off: no movement. HOLD: the servo sweep, until a connection ends."""
+        if self._switched != mode:
+            self._switched = mode
+            self.sweep.restart()
+        self.brain.hold_still(connected)
+        if self.brain.state == SLEEP:
+            self._relax()
+            self.sweep.restart()
+        elif mode == protocol.HOLD:
+            pose = self.sweep.step(now_ms)
+            if pose:
+                self.hw.write(pose)
+                self._relaxed = False
+        return mode
 
-        logger.info("Sweep test: eyes")
-        hor, ver = tuning.LIMITS["eyes_hor"], tuning.LIMITS["eyes_ver"]
-        self._hold({"eyes_ver": ver[0], "eyes_hor": hor[0]})
-        self._hold({"eyes_ver": ver[1]})
-        self._hold({"eyes_hor": hor[1]})
-        self._hold({"eyes_ver": ver[0]})
-        self.hw.write({"eyes_ver": ver[2], "eyes_hor": hor[2]})
-        # TODO (issue #17): the neck keeps its old goal and jumps there on the next cycle without speed limit,
-        # because the time of the sweep counts as movement time.
-        self.brain.rest()
+    def _relax(self):
+        if not self._relaxed:
+            self.hw.relax()
+            self._relaxed = True
 
-    def _hold(self, pose):
-        self.hw.write(pose)
-        self.clock.sleep(tuning.SWEEP_DELAY_S)
+    def _report(self, state):
+        if state != self._state:
+            logger.info(f"State: {state}")
+            self._state = state
+        self.link.send(protocol.encode_status(state, self.hw.angles()))
 
     def stop(self):
-        """De-energize the servos, then tell the host."""
+        """De-energize the servos, then tell the host. For the end of the program."""
         self.hw.relax()
-        # Bare line without log prefix, sent only after the servos are off:
-        # SerialManager.send_relax_command() waits for exactly this.
         self.link.send(protocol.ACK_RELAX)

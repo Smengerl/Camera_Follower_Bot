@@ -74,6 +74,12 @@ It is designed for hobbyists and developers who want to build a camera-based tra
 
    How the robot moves (dead zones, neck delay and speed, blink timing, servo limits) is set in `src/rpi_pico_code/behaviour/tuning.py`.
 
+   What the robot does by itself:
+   - No face for 3 s: it looks around.
+   - Connection to the computer ends (program closed or cable pulled): it falls asleep and releases the servos. A new connection wakes it. While connected it never sleeps.
+   - Switched on without a computer: it looks around and falls asleep after 5 minutes. Switching it off and on starts over.
+   - HOLD switch: servo test, which also stops when a connection ends.
+
 5. Run the camera processor on your computer and point it to the model file:
 
 ```bash
@@ -90,7 +96,7 @@ Running the `scripts/run_camera.sh` script you can pass the following parameters
 - `--serial-port` Serial device path (default: /dev/cu.usbmodem101)
 - `--baud` Serial baud rate (default: 115200)
 - `--camera-id` Camera device id for OpenCV (default: 0)
-- `--simulate [mouse|script|webcam]` Run against a simulated robot instead of the serial port. With `mouse` (default) or `script` no camera and no face model are needed: `./scripts/run_camera.sh --simulate`, then move the mouse in the window. The frame shows what the robot's camera covers. With `webcam` the face found by your webcam is used.
+- `--simulate [mouse|script|webcam]` Run against a simulated robot instead of the serial port. With `mouse` (default) or `script` no camera and no face model are needed: `./scripts/run_camera.sh --simulate`, then move the mouse in the window. The frame shows what the robot's camera covers, the space bar pulls and plugs the cable. With `webcam` the face found by your webcam is used.
 - `--sim-neck-ratio`, `--sim-delay` Simulation only: degrees of gaze per degree of neck servo (default 1.0) and camera delay in seconds (default 0)
 - `--rotate180` / `--no-rotate180` Rotate camera image by 180 degrees (default: enabled)
 - `--flip` / `--no-flip` Flip camera image horizontally (default: enabled)

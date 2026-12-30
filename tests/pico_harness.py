@@ -29,8 +29,10 @@ class Bot:
         self.levels = {ENABLE_PIN: 1, MODE_PIN: 1}  # enabled, AUTO
         self.writes = []  # (ms, pin, pulse in ns)
         self.pulse = {}  # pin -> latest pulse
-        self.relaxed = set()
+        self.relaxed = set()  # pins without a PWM signal after deinit()
         self.relaxed_at_ack = None  # pins already relaxed when ACK_RELAX was sent
+        self.acks = []  # (seconds, relaxed pins) of every ACK_RELAX
+        self.states = []  # (seconds, state) of every status line
         self.errors = []
         self.stdin = bytearray()  # host -> Pico
         self.stdout = bytearray()  # Pico -> host, without log lines
@@ -76,15 +78,19 @@ class Bot:
         class PWM:
             def __init__(self, pin):
                 self.number = pin.number
+                self.dead = False
+                bot.relaxed.discard(self.number)
 
             def freq(self, hz):
                 pass
 
             def duty_ns(self, ns):
+                assert not self.dead, "a PWM must be created again after deinit()"
                 bot.writes.append((bot.now, self.number, ns))
                 bot.pulse[self.number] = ns
 
             def deinit(self):
+                self.dead = True
                 bot.relaxed.add(self.number)
 
         self.monkeypatch.setitem(sys.modules, "machine", types.SimpleNamespace(Pin=Pin, PWM=PWM))
@@ -119,6 +125,9 @@ class Bot:
     def _print(self, line):
         if line == "ACK_RELAX":
             self.relaxed_at_ack = set(self.relaxed)
+            self.acks.append((self.now / 1000, set(self.relaxed)))
+        elif line.startswith("S:"):
+            self.states.append((self.now / 1000, line[2:].split(",")[0]))
         self.stdout += (line + "\r\n").encode()
 
     # --- what tests use ---
@@ -139,6 +148,14 @@ class Bot:
             ended = False
         assert expect_errors or not self.errors, self.errors
         return ended
+
+    def state_at(self, seconds):
+        """The last state reported up to that time."""
+        return [state for t, state in self.states if t <= seconds][-1]
+
+    def first(self, state, after=0):
+        """Time of the first report of `state`, or None."""
+        return next((t for t, reported in self.states if reported == state and t >= after), None)
 
     def lines(self):
         return self.stdout.decode().splitlines()

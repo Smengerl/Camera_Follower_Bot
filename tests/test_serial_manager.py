@@ -501,6 +501,21 @@ class FakePort:
         self.is_open = False
 
 
+def test_close_waits_for_the_robot_to_fall_asleep(monkeypatch):
+    clock = [100.0]
+    mgr = connected(monkeypatch, clock)
+    port = mgr.ser
+
+    def sleep(seconds):
+        clock[0] += seconds
+        if 102.5 <= clock[0] < 102.55:  # the acknowledgment comes after 2.5 s
+            port.incoming = b"ACK_RELAX\n"
+
+    sm.time.sleep = sleep
+    mgr.close()
+    assert 102.5 <= clock[0] < 102.6  # waited for it, then went on
+
+
 def connected(monkeypatch, clock):
     monkeypatch.setattr(sm, 'serial', type('X', (), {'Serial': FakePort}))
     monkeypatch.setattr(sm, 'time', type('T', (), {'time': staticmethod(lambda: clock[0]),

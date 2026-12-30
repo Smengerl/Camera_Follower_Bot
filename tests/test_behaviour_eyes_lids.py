@@ -24,12 +24,12 @@ def test_lids_follow_the_eye_height():
     assert lids.closed() == (90, 90)
 
 
-def test_blink_is_due_at_once_and_then_after_the_random_wait():
+def test_blink_starts_at_once_and_again_after_the_random_wait():
     blink = Blink(lambda low, high: 3000)
-    assert blink.due(0)
-    assert not blink.due(3000)
-    assert blink.due(3001)
-    assert not blink.due(3002)
+    assert blink.update(0)
+    assert blink.closed(100) and not blink.closed(200)
+    assert not blink.update(2999)
+    assert blink.update(3000) and blink.closed(3100)
 
 
 @pytest.mark.parametrize("name, angle, expected", [

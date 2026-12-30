@@ -56,7 +56,7 @@ def direction_at(x, y):
             90 - (y - ROOM_HEIGHT / 2) / ROOM_PX_PER_DEGREE)
 
 
-def draw_room(face, status, lines, world=None):
+def draw_room(face, status, lines, world=None, plugged_in=True):
     """The room as seen from the robot: the face, what the robot's camera covers, and the robot."""
     image = np.full((ROOM_HEIGHT, ROOM_WIDTH, 3), ROOM, np.uint8)
     if status and world and world.width:
@@ -74,5 +74,8 @@ def draw_room(face, status, lines, world=None):
     draw_robot(image, status, 0, 0)
     for index, line in enumerate(lines):
         _text(image, line[:80], 8, ROOM_HEIGHT - 16 * (len(lines) - index), GREY)
-    _text(image, "frame: what the robot sees - Esc quits", ROOM_WIDTH - 320, 16, GREY)
+    _text(image, "frame: what the robot sees", ROOM_WIDTH - 320, 16, GREY)
+    _text(image, "space: pull/plug cable - Esc quits", ROOM_WIDTH - 320, 34, GREY)
+    if not plugged_in:
+        _text(image, "CABLE PULLED", ROOM_WIDTH - 320, 56)
     return image

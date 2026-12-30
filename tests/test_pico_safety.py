@@ -11,16 +11,23 @@ def switch(bot, levels):
 
 
 @pytest.mark.parametrize("levels", [AUTO, HOLD, OFF], ids=["auto", "hold", "off"])
-def test_relax_command_relaxes_all_servos_then_acknowledges_and_ends(bot, levels):
+def test_relax_command_relaxes_all_servos_then_acknowledges(bot, levels):
     switch(bot, levels)
-    assert bot.run(60, lambda t: "RELAX\n" if t > 2 else None)
-    assert bot.now < 30000
-    assert bot.relaxed_at_ack == SERVO_PINS
+    sent = []
+
+    def script(t):
+        if t > 2 and not sent:
+            sent.append(t)
+            return "RELAX\n"
+
+    bot.run(60, script)
+    at, relaxed = bot.acks[0]
+    assert relaxed == SERVO_PINS and at - sent[0] < 3  # the host waits three seconds
 
 
-def test_nothing_is_relaxed_while_running(bot):
+def test_nothing_is_relaxed_while_a_computer_is_there(bot):
     seen = set()
-    bot.run(10, lambda t: seen.update(bot.relaxed))
+    bot.run(10, lambda t: seen.update(bot.relaxed) or "-\n")
     assert not seen
 
 

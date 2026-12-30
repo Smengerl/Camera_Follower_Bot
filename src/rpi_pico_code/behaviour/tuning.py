@@ -15,7 +15,23 @@ LIMITS = {
 
 CYCLE_TIME_S = 0.1        # one pass of the loop takes at least this long
 DISABLE_SLEEP_S = 0.5     # pause per pass while switched off
-SWEEP_DELAY_S = 1.0       # pause between the positions of the servo sweep
+SWEEP_DELAY_MS = 1000     # pause between the positions of the servo sweep
+
+# computer
+CONNECTION_TIMEOUT_MS = 3000  # without "x,y" or "-" for this long the computer is gone
+
+# looking around (no face)
+IDLE_AFTER_MS = 3000          # without a face for this long
+IDLE_GAZE_MIN_MS = 2000       # a new direction every so often
+IDLE_GAZE_MAX_MS = 6000
+IDLE_GAZE_HOR = 30            # degrees to either side
+IDLE_GAZE_VER = 15            # degrees up and down
+
+# sleeping
+SLEEP_AFTER_START_MS = 300000  # switched on and no computer ever showed up
+FALL_ASLEEP_MS = 1500
+WAKE_MS = 1000
+SLEEP_NECK_VER = 65            # the head sinks to this angle before the servos are released
 
 # eyes
 DEADZONE_EYE = 25         # px: no eye movement while the face is this close to the centre
@@ -32,7 +48,7 @@ NECK_SPEED_DEG_PER_S = 60
 LID_SYNC_OFFSET = -30     # degrees added to the lid position, see TODO in lids.py
 MIN_BLINK_WAIT_MS = 1000
 MAX_BLINK_WAIT_MS = 5000
-BLINK_TIME_S = 0.2        # lids stay closed this long
+BLINK_TIME_MS = 200       # lids stay closed this long
 
 
 def default(name):

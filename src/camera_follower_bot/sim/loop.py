@@ -37,9 +37,11 @@ class WebcamSimulation(SerialManager):
         return seen is not None and super().send_position(*seen)
 
 
-def step(now_s, face, world, manager):
-    """One frame: what the robot's camera sees goes to the robot."""
-    manager.read_stdout()
+def step(now_s, face, world, manager, plugged_in=True):
+    """One frame: what the robot's camera sees goes to the robot, unless the cable is pulled."""
+    manager.read_stdout()  # still read then, so that the robot can be watched
+    if not plugged_in:
+        return
     status = manager.get_status()
     error = world.look(now_s, face, status[1]) if status else None
     if error:
@@ -48,8 +50,11 @@ def step(now_s, face, world, manager):
 
 
 def run(source, world, manager):
-    """Show the room with face and robot until Esc. `source` is "mouse" or "script"."""
+    """Show the room with face and robot until Esc. `source` is "mouse" or "script".
+
+    Space pulls and plugs the cable."""
     mouse = [None]
+    plugged_in = True
     cv2.namedWindow(WINDOW)
     if source == "mouse":
         cv2.setMouseCallback(WINDOW, lambda event, x, y, *_: mouse.__setitem__(0, preview.direction_at(x, y)))
@@ -59,11 +64,14 @@ def run(source, world, manager):
         while True:
             now = time.monotonic() - started
             face = script_face(now) if source == "script" else mouse[0]
-            step(now, face, world, manager)
+            step(now, face, world, manager, plugged_in)
             cv2.imshow(WINDOW, preview.draw_room(face, manager.get_status(),
-                                                 manager.get_stdout_buffer(max_lines=5), world))
-            if cv2.waitKey(30) & 0xFF == 27:
+                                                 manager.get_stdout_buffer(max_lines=5), world, plugged_in))
+            key = cv2.waitKey(30) & 0xFF
+            if key == 27:
                 break
+            if key == ord(" "):
+                plugged_in = not plugged_in
     finally:
         manager.close()
         cv2.destroyAllWindows()

@@ -21,18 +21,26 @@ class Servo:
     def __init__(self, name):
         self.name = name
         self.target = tuning.default(name)  # last commanded angle
-        self.pwm = PWM(Pin(SERVO_PINS[name]))
+        self.pwm = None
+        self._start()
+
+    def _start(self):
+        self.pwm = PWM(Pin(SERVO_PINS[self.name]))
         self.pwm.freq(SERVO_FREQUENCY_HZ)
 
     def write(self, angle):
         angle = tuning.clamp(self.name, angle)  # the limits protect the mechanics
+        if self.pwm is None:
+            self._start()  # after relax(): a fresh PWM, whatever the port does with a deinit'ed one
         pulse_us = angle / SERVO_RANGE_DEG * (SERVO_MAX_US - SERVO_MIN_US) + SERVO_MIN_US
         self.pwm.duty_ns(int(pulse_us * 1000.0))
         self.target = angle
 
     def relax(self):
         """Stop the PWM signal."""
-        self.pwm.deinit()
+        if self.pwm is not None:
+            self.pwm.deinit()
+            self.pwm = None
 
 
 class Hardware:

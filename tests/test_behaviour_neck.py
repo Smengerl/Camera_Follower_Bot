@@ -23,16 +23,11 @@ def test_neck_goal_is_a_share_of_the_gaze_direction(axis, neck, eye, goal):
 
 
 def drive(seconds, target_at):
-    """Run the brain like the app does; `target_at(t, pose)` is what the camera reports."""
+    """Run the brain like the app does, a face always in sight at `target_at(t, pose)`."""
     brain = Brain(0, lambda low, high: high)
-    now = 0
-    while now < seconds * 1000:
-        brain.step(now, target_at(now / 1000, brain.pose))
-        if brain.blinking:
-            now += int(tuning.BLINK_TIME_S * 1000)
-            brain.after_blink(now)
-        else:
-            now += int(tuning.CYCLE_TIME_S * 1000)
+    step_ms = int(tuning.CYCLE_TIME_S * 1000)
+    for now in range(0, int(seconds * 1000), step_ms):
+        brain.step(now, target_at(now / 1000, brain.pose), True)
 
 
 def neck_moved_at(seconds, eye_at):
@@ -40,11 +35,11 @@ def neck_moved_at(seconds, eye_at):
     moved = []
 
     def target(t, pose):
-        if pose.get("neck_hor", 90) != 90:
+        if pose["neck_hor"] != 90:
             moved.append(t)
-        eye = pose.get("eyes_hor", 90)
+        eye = pose["eyes_hor"]
         if eye == eye_at(t):
-            return None
+            return 0, 0
         return (-JUMP, 0) if eye_at(t) > eye else (JUMP, 0)
 
     drive(seconds, target)
@@ -66,7 +61,7 @@ def follow_face(axis, ratio):
     seen = []
 
     def target(t, pose):
-        neck, eye = pose.get(f"neck_{axis}", 90), pose.get(f"eyes_{axis}", 90)
+        neck, eye = pose[f"neck_{axis}"], pose[f"eyes_{axis}"]
         face = next((f for until, f in steps if t < until), 90)
         if axis == "ver":
             face = 90 + (face - 90) * 0.6

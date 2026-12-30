@@ -8,7 +8,7 @@ from pico_harness import ENABLE_PIN, MODE_PIN
 
 
 @pytest.mark.parametrize("mode_level, enable_level, state", [
-    (1, 1, "tracking"),
+    (1, 1, "idle"),
     (1, 0, "off"),
     (0, 1, "hold"),
 ])
@@ -42,7 +42,7 @@ def test_heartbeat_status_and_relax_end_to_end(bot, monkeypatch, mode_level, ena
     monkeypatch.setattr(sm, "time", types.SimpleNamespace(time=lambda: 1000 + bot.now / 1000))
     host = sm.SerialManager(device_reset_seconds=0)
     host.connect()
-    states, relax_sent, received = set(), [], []
+    states, relax_sent = set(), []
 
     def host_works_while_the_pico_sleeps():
         if bot.now > 15000 and not relax_sent:
@@ -54,10 +54,9 @@ def test_heartbeat_status_and_relax_end_to_end(bot, monkeypatch, mode_level, ena
             states.add(host.get_status()[0])
 
     bot.on_sleep = host_works_while_the_pico_sleeps
-    assert bot.run(40), "RELAX must end the program"
-    host.read_stdout()
-
+    before_the_end = []
+    bot.run(25, lambda t: before_the_end.extend(host.get_stdout_buffer()))
     assert sent.count(b"-\n") >= 10  # about one per second
-    assert states == {state}
-    assert "ACK_RELAX" in host.get_stdout_buffer()
+    assert state in states
+    assert "ACK_RELAX" in before_the_end  # acknowledged while the program keeps running
     assert not bot.stdin

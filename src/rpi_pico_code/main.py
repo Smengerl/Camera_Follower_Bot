@@ -22,8 +22,8 @@ def main():
 
     logger.info("Starting main loop")
     try:
-        while app.tick():
-            pass
+        while True:
+            app.tick()
     except Exception as e:
         logger.exception(f"Uncaught exception in main loop: {e}")
     finally:

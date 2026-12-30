@@ -17,6 +17,17 @@ class Neck:
         self._moved_ms = now_ms
         self._off_centre_since = None
 
+    def place(self, now_ms, hor, ver):
+        """The head is here now, moved by someone else, and shall stay."""
+        self.hor, self.ver = hor, ver
+        self.goal_hor, self.goal_ver = hor, ver
+        self._moved_ms = now_ms
+        self.forget()
+
+    def forget(self):
+        """Restart the delay: what the eyes did so far does not count."""
+        self._off_centre_since = None
+
     def aim(self, eye_hor, eye_ver):
         """Set the goal from the gaze direction; move() then approaches it."""
         # the camera sits in the eyeball, so the face direction is neck + eye - 90, not the eye angle alone

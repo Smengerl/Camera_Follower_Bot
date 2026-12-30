@@ -54,6 +54,7 @@ class _Hardware:
     def write(self, pose):
         for name, angle in pose.items():
             self.pose[name] = tuning.clamp(name, angle)
+        self.relaxed = False
 
     def angles(self):
         return tuple(self.pose[name] for name in tuning.SERVOS)
@@ -102,7 +103,6 @@ class MockRobot:
         self._pending = deque()  # (virtual ms, bytes) the robot has printed
         self._received = bytearray()  # arrived at the host, not read yet
         self.app = App(self.hw, _Link(self._stdin, self._print), self.clock, randint)
-        self.running = True
         handler = _LogToLink(self._print)  # on the Pico the log goes to the serial line too
         for name in ("app", "link"):
             logger = logging.getLogger(name)
@@ -117,10 +117,8 @@ class MockRobot:
 
     def run(self):
         now = self._now_ms()
-        while self.running and self.clock.ms <= now:
-            if not self.app.tick():  # RELAX: the program ends, as on the Pico
-                self.app.stop()
-                self.running = False
+        while self.clock.ms <= now:
+            self.app.tick()
 
     # --- the part of serial.Serial that SerialManager uses ---
 
