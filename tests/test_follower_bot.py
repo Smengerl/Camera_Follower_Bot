@@ -18,6 +18,7 @@ class Bot:
 
     def __init__(self, monkeypatch):
         self.now = 0
+        self.tick_period = None  # set to make the tick counter wrap, as on MicroPython
         self.levels = {ENABLE_PIN: 1, MODE_PIN: 1}  # enabled, AUTO
         self.pulses = {}  # pin -> pulses written
         self.relaxed = set()
@@ -50,10 +51,21 @@ class Bot:
         monkeypatch.delitem(sys.modules, "follower_bot", raising=False)
         self.fb = importlib.import_module("follower_bot")
         self.monkeypatch = monkeypatch
-        monkeypatch.setattr(self.fb, "monotonic_ms", lambda: self.now)
+        monkeypatch.setattr(self.fb, "monotonic_ms", self._ticks_ms)
         monkeypatch.setattr(self.fb, "time", types.SimpleNamespace(sleep=self._sleep))
         monkeypatch.setattr(self.fb.logger, "exception", lambda msg, *a: self.errors.append(msg))
         self.fb.random.seed(1)
+
+    def _ticks_ms(self):
+        return self.now % self.tick_period if self.tick_period else self.now
+
+    def wrap_ticks(self, period):
+        """Tick counter with MicroPython semantics: wraps at `period`, only ticks_diff/ticks_add are valid."""
+        self.tick_period = period
+        half = period // 2
+        self.monkeypatch.setattr(self.fb, "ticks_diff", lambda end, start: (end - start + half) % period - half,
+                                 raising=False)
+        self.monkeypatch.setattr(self.fb, "ticks_add", lambda ticks, delta: (ticks + delta) % period, raising=False)
 
     def _sleep(self, seconds):
         self.now += max(1, int(seconds * 1000))
@@ -187,3 +199,37 @@ def test_head_follows_the_face_partially(bot):
     assert 100 <= final[22] <= 120   # face at 125
     assert 117 <= final[42] <= 137   # face at 150
     assert 88 <= final[62] <= 108    # face at 100
+
+
+def test_loop_survives_tick_counter_wraparound(bot):
+    bot.wrap_ticks(2 ** 14)  # wraps every 16 s instead of days
+    cycles, blinks = [], []
+    bot.monkeypatch.setattr(bot.fb.ServoController, "blink_eyes", lambda self: blinks.append(bot.now / 1000))
+
+    def script(t, controller):
+        cycles.append(t)
+        return 0, 0, False
+
+    bot.run(120, script)
+    assert cycles[-1] > 119 and max(b - a for a, b in zip(cycles, cycles[1:])) < 1, "loop stalled"
+    assert blinks[-1] > 114 and max(b - a for a, b in zip(blinks, blinks[1:])) < 6, "blinking stopped"
+
+
+@pytest.mark.parametrize("start", [14.0, 15.0, 15.5, 16.0])  # around the wrap at 16.384 s
+def test_neck_delay_across_tick_counter_wraparound(bot, start):
+    bot.wrap_ticks(2 ** 14)
+    seen = neck_angles(bot, start + 4, lambda t: 120 if t >= start else 90)
+    assert start + 1.2 <= moved_at(seen) <= start + 1.8
+
+
+def test_tick_wraparound_during_a_cycle_does_not_stall_the_loop(bot):
+    bot.wrap_ticks(2 ** 14)
+    bot.now = 2 ** 14 - 600  # the counter wraps while the first cycle is blinking
+    cycles = []
+
+    def script(t, controller):
+        cycles.append(t)
+        return 0, 0, False
+
+    bot.run(30, script)
+    assert cycles[-1] > 29 and max(b - a for a, b in zip(cycles, cycles[1:])) < 1

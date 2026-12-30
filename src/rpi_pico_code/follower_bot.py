@@ -36,14 +36,18 @@ SERVO_RANGE_DEG = 180.0
 
 
 
-# Compatibility for time.monotonic() in MicroPython
+# Millisecond ticks. MicroPython's counter wraps around: never use +, -, < or > on it, only ticks_add/ticks_diff.
 try:
     # MicroPython
     monotonic_ms = time.ticks_ms
+    ticks_add = time.ticks_add
+    ticks_diff = time.ticks_diff
 except AttributeError:
     # CPython
     import time as _time
     monotonic_ms = lambda: int(_time.monotonic() * 1000)
+    ticks_add = lambda ticks, delta: ticks + delta
+    ticks_diff = lambda end, start: end - start
 
 
 # Simple replacement for Mode Enum
@@ -233,7 +237,7 @@ class ServoController:
     def neck_smooth_move(self, speed_deg_per_s=NECK_SPEED_DEG_PER_S):
         """Smoothly move neck servos towards target positions."""
         now = monotonic_ms()
-        dt = now - self.last_update
+        dt = ticks_diff(now, self.last_update)
         self.last_update = now
         if dt <= 0:
             return
@@ -352,8 +356,8 @@ def main():
                             controller.move_eyes(x_err, y_err)
 
                     # random blink
-                    if (blink_trigger_time == 0) or (monotonic_ms() > blink_trigger_time):
-                        blink_trigger_time = monotonic_ms() + MIN_BLINK_WAIT_MS + random.randint(0, MAX_BLINK_WAIT_MS - MIN_BLINK_WAIT_MS)
+                    if (blink_trigger_time == 0) or ticks_diff(monotonic_ms(), blink_trigger_time) > 0:
+                        blink_trigger_time = ticks_add(monotonic_ms(), random.randint(MIN_BLINK_WAIT_MS, MAX_BLINK_WAIT_MS))
                         controller.blink_eyes()
                         time.sleep(BLINK_TIME_S)
 
@@ -369,7 +373,7 @@ def main():
                             neck_trigger_time = monotonic_ms()
                             neck_flag = True
 
-                        if neck_flag and (monotonic_ms() - neck_trigger_time) >= NECK_DELAY_MS:
+                        if neck_flag and ticks_diff(monotonic_ms(), neck_trigger_time) >= NECK_DELAY_MS:
                             controller.neck_target()
                             neck_flag = False
                     else:
@@ -377,7 +381,7 @@ def main():
 
                     controller.neck_smooth_move()
 
-                    elapsed_ms = monotonic_ms() - cycle_start
+                    elapsed_ms = ticks_diff(monotonic_ms(), cycle_start)
                     wait_s = max(0, CYCLE_TIME_S - (elapsed_ms / 1000.0))
                     if wait_s > 0:
                         time.sleep(wait_s)
