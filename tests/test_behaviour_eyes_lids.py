@@ -1,0 +1,40 @@
+"""Eyes, lids and blinking: values in, angles out. Nothing is faked."""
+import pytest
+
+from behaviour import eyes, lids, tuning
+from behaviour.blink import Blink
+
+
+@pytest.mark.parametrize("x_error, y_error, expected", [
+    (0, 0, (90, 90)),
+    (25, -25, (90, 90)),        # edge of the dead zone
+    (-30, 30, (91, 91)),        # just beyond it: at least one degree
+    (30, -30, (89, 89)),
+    (-1026, 0, (120, 90)),      # proportional: 0.03 degrees per pixel beyond the dead zone
+    (-9999, 9999, (140, 140)),  # limits
+    (9999, -9999, (40, 40)),
+])
+def test_eyes(x_error, y_error, expected):
+    assert eyes.follow(90, 90, x_error, y_error) == expected
+
+
+def test_lids_follow_the_eye_height():
+    down, middle, up = lids.follow(40), lids.follow(90), lids.follow(140)
+    assert down == (170, 20) and middle == (170, 40) and up == (160, 60)  # asymmetric, see TODO in lids.py
+    assert lids.closed() == (90, 90)
+
+
+def test_blink_is_due_at_once_and_then_after_the_random_wait():
+    blink = Blink(lambda low, high: 3000)
+    assert blink.due(0)
+    assert not blink.due(3000)
+    assert blink.due(3001)
+    assert not blink.due(3002)
+
+
+@pytest.mark.parametrize("name, angle, expected", [
+    ("neck_hor", 5, 10), ("neck_hor", 200, 170),
+    ("lid_right", 0, 10), ("lid_right", 100, 90),  # mirrored servo: limits given high to low
+])
+def test_clamp(name, angle, expected):
+    assert tuning.clamp(name, angle) == expected

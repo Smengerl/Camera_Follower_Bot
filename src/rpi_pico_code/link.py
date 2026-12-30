@@ -1,3 +1,4 @@
+"""The serial connection to the host: stdin and stdout."""
 import sys
 import select
 
@@ -8,8 +9,8 @@ logger = get_remote_logger(__name__)
 MAX_LINE_LENGTH = 32
 
 
-class InputReader:
-    """Non-blocking stdin reader that returns the latest x,y pair or None.
+class Link:
+    """Non-blocking reader that returns the latest complete line, and writer for status lines.
 
     Reads byte by byte: readline() would wait for the newline without a time limit and
     stop the robot when the connection drops in the middle of a line.
@@ -21,8 +22,11 @@ class InputReader:
         self._line = bytearray()
         self._overlong = False
 
+    def send(self, line):
+        print(line)
+
     @staticmethod
-    def decode_line(line) -> tuple[int | None, int | None, bool | None]:
+    def decode_line(line):
         """protocol.decode_line() plus logging."""
         decoded = protocol.decode_line(line)
         if decoded == (None, None, None):
@@ -49,8 +53,8 @@ class InputReader:
                 self._overlong = True
         return lines
 
-    def read_latest(self) -> tuple[int | None, int | None, bool | None]:
-        """Decode the latest complete line without blocking. A RELAX anywhere in the batch wins."""
+    def read_latest(self):
+        """(x, y, relax) of the latest complete line without blocking. A RELAX anywhere in the batch wins."""
         lines = self._complete_lines()
         if not lines:
             return None, None, None

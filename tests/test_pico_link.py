@@ -1,5 +1,5 @@
 """The Pico reads byte by byte and never waits for a newline."""
-from input_reader import InputReader
+from link import Link
 
 
 class Stdin:
@@ -20,7 +20,7 @@ class Stdin:
 
 def make():
     stdin = Stdin()
-    return stdin, InputReader(stream=stdin, ready=stdin.ready)
+    return stdin, Link(stream=stdin, ready=stdin.ready)
 
 
 def test_incomplete_line_is_buffered_until_the_newline_arrives():

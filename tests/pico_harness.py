@@ -43,28 +43,21 @@ class Bot:
     # --- adapter: the only part that knows the program's modules ---
 
     def _load(self):
-        self.monkeypatch.delitem(sys.modules, "follower_bot", raising=False)
-        self.program = importlib.import_module("follower_bot")
-        input_reader = importlib.import_module("input_reader")
+        for name in ("main", "app", "hardware", "link"):  # bind them to this test's fakes
+            self.monkeypatch.delitem(sys.modules, name, raising=False)
+        self.program = importlib.import_module("main")
+        link = importlib.import_module("link")
         patch = self.monkeypatch.setattr
         patch(sys, "stdin", types.SimpleNamespace(buffer=types.SimpleNamespace(read=self._read)))
-        patch(input_reader, "select", types.SimpleNamespace(select=self._select))
-        patch(self.program, "monotonic_ms", self._ticks_ms)
-        patch(self.program, "time", types.SimpleNamespace(sleep=self._sleep))
-        patch(self.program, "print", self._print, raising=False)
+        patch(link, "select", types.SimpleNamespace(select=self._select))
+        patch(link, "print", self._print, raising=False)
+        patch(self.program, "time", types.SimpleNamespace(
+            ticks_ms=self._ticks_ms, ticks_diff=self._ticks_diff, sleep=self._sleep))
         patch(self.program.logger, "exception", lambda msg, *a: self.errors.append(msg))
         random.seed(1)
 
     def _start(self):
         self.program.main()
-
-    def wrap_ticks(self, period):
-        """Tick counter with MicroPython semantics: wraps at `period`, only ticks_diff/ticks_add are valid."""
-        self.tick_period = period
-        half = period // 2
-        self.monkeypatch.setattr(self.program, "ticks_diff",
-                                 lambda end, start: (end - start + half) % period - half)
-        self.monkeypatch.setattr(self.program, "ticks_add", lambda ticks, delta: (ticks + delta) % period)
 
     # --- fake hardware, clock and serial line ---
 
@@ -99,6 +92,12 @@ class Bot:
     def _ticks_ms(self):
         return self.now % self.tick_period if self.tick_period else self.now
 
+    def _ticks_diff(self, end, start):
+        if not self.tick_period:
+            return end - start
+        half = self.tick_period // 2
+        return (end - start + half) % self.tick_period - half
+
     def _sleep(self, seconds):
         self.on_sleep()
         self.now += max(1, int(seconds * 1000))
@@ -123,6 +122,10 @@ class Bot:
         self.stdout += (line + "\r\n").encode()
 
     # --- what tests use ---
+
+    def wrap_ticks(self, period):
+        """Tick counter with MicroPython semantics: wraps at `period`, only ticks_diff is valid."""
+        self.tick_period = period
 
     def run(self, seconds, script=None, expect_errors=False):
         """Run the program until the clock reaches `seconds`; `script(t)` returns the text the host

@@ -70,7 +70,9 @@ It is designed for hobbyists and developers who want to build a camera-based tra
 ./scripts/test.sh
 ```
 
-4. Connect a microcontroller running MicroPython via USB and upload the files from `src/rpi_pico_code/` to the device: `input_reader.py`, `protocol.py`, `remote_logger.py`, and `follower_bot.py` renamed to `main.py` so that it starts automatically. The code uses the `logging` package from [micropython-lib](https://github.com/micropython/micropython-lib); install it on the device if your firmware does not include it. Reboot the microcontroller and leave it connected to your computer.
+4. Connect a microcontroller running MicroPython via USB and upload the whole content of `src/rpi_pico_code/` to the device, including the folder `behaviour/`. `main.py` starts automatically and replaces an older `main.py` (the former `follower_bot.py`); `follower_bot.py` and `input_reader.py` can be deleted from the device. The code uses the `logging` package from [micropython-lib](https://github.com/micropython/micropython-lib); install it on the device if your firmware does not include it. Reboot the microcontroller and leave it connected to your computer.
+
+   How the robot moves (dead zones, neck delay and speed, blink timing, servo limits) is set in `src/rpi_pico_code/behaviour/tuning.py`.
 
 5. Run the camera processor on your computer and point it to the model file:
 
