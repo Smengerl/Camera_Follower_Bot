@@ -2,6 +2,8 @@ import serial
 import time
 from collections import deque
 import logging
+from serial import SerialTimeoutException
+from rpi_pico_code import protocol
 from rpi_pico_code.remote_logger import CustomFormatter
 
 ## Logger will be passed from main script, not set up here.
@@ -19,6 +21,13 @@ SERVO_RELAX_TIMEOUT_SECONDS = 2.0  # Timeout for servo relax acknowledgment
 # Opening the port toggles DTR, which reboots most MicroPython boards. They
 # ignore serial input for roughly this long afterwards.
 DEVICE_RESET_SECONDS = 2.0
+
+# A board that does not read must not block the camera loop.
+WRITE_TIMEOUT_SECONDS = 0.1
+# Sent when nothing else was, so the Pico can tell "no face" from "no computer".
+HEARTBEAT_INTERVAL_SECONDS = 1.0
+# An older status line no longer describes the robot.
+STATUS_MAX_AGE_SECONDS = 2.0
 
 class SerialManager:
     """Manage a serial connection with non-blocking exponential backoff reconnects.
@@ -60,6 +69,10 @@ class SerialManager:
         self.device_reset_seconds = device_reset_seconds
         self._ready_at = 0.0
 
+        self._last_write = 0.0
+        self._status = None
+        self._status_time = 0.0
+
         # stdout buffering
         self.stdout_buffer_size = stdout_buffer_size
         self.stdout_buffer = deque(maxlen=stdout_buffer_size)
@@ -69,7 +82,8 @@ class SerialManager:
     def connect(self):
         """Try to open the serial port once. Returns True if successful."""
         try:
-            self.ser = serial.Serial(self.port, self.baud, timeout=self.timeout)
+            self.ser = serial.Serial(self.port, self.baud, timeout=self.timeout,
+                                     write_timeout=WRITE_TIMEOUT_SECONDS)
             # Don't block the caller (connect() runs in the camera main loop via
             # reconnect_if_needed()). Record when the board should be done
             # resetting; write() drops outgoing bytes until then.
@@ -112,9 +126,15 @@ class SerialManager:
             return False
         try:
             self.ser.write(data)
+            self._last_write = time.time()
             if logger:
                 logger.debug(f"Serial write: {data.decode().strip()}")
             return True
+        except SerialTimeoutException:
+            # shortcut: a partly written line is not resent, the Pico drops it or gets one wrong position
+            if logger:
+                logger.debug("Serial write timed out, line dropped")
+            return False
         except Exception as exc:
             # mark disconnected and schedule reconnect
             try:
@@ -134,7 +154,7 @@ class SerialManager:
     def encode_line(error_x, error_y):
         """Format positional data as bytes."""
         try:
-            return f"{int(error_x)},{int(error_y)}\n"
+            return protocol.encode_position(error_x, error_y)
         except Exception:
             return None
 
@@ -145,6 +165,18 @@ class SerialManager:
             return False
         return self.write(data.encode('utf-8'))
     
+    def send_heartbeat(self):
+        """Tell the Pico we are still there, but only after a second without other writes."""
+        if time.time() - self._last_write < HEARTBEAT_INTERVAL_SECONDS:
+            return False
+        return self.write(f"{protocol.HEARTBEAT}\n".encode())
+
+    def get_status(self):
+        """(state, six commanded angles) as last reported by the Pico, or None if unknown or stale."""
+        if time.time() - self._status_time > STATUS_MAX_AGE_SECONDS:
+            return None
+        return self._status
+
     def read_stdout(self):
         """Read available stdout from the serial device and buffer it.
         Treat lines with known remote_logger prefixes as log output and forward to logger.
@@ -173,6 +205,11 @@ class SerialManager:
                 # Add complete lines to buffer
                 for line in lines[:-1]:
                     line_stripped = line.rstrip('\r')
+                    status = protocol.decode_status(line_stripped)
+                    if status:
+                        # 10 per second: kept apart so they flood neither the log nor the preview
+                        self._status, self._status_time = status, time.time()
+                        continue
                     if line_stripped.strip():
                         self.stdout_buffer.append(line_stripped)
 
@@ -254,7 +291,7 @@ class SerialManager:
         self.stdout_buffer.clear()
 
         # Send RELAX command
-        if not self.write(b'RELAX\n'):
+        if not self.write(f"{protocol.RELAX}\n".encode()):
             return False
 
         # Wait for acknowledgment (bare "ACK_RELAX" line from the device)
@@ -262,7 +299,7 @@ class SerialManager:
         while (time.time() - start_time) < timeout:
             if self.read_stdout():
                 for line in self.get_stdout_buffer():
-                    if line.strip() == 'ACK_RELAX':
+                    if line.strip() == protocol.ACK_RELAX:
                         if logger:
                             logger.info(f"Servo relaxation confirmed: {line}")
                         return True

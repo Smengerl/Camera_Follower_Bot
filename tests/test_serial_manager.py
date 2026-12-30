@@ -1,5 +1,6 @@
 import time
 import pytest
+from serial import SerialTimeoutException
 
 from camera_follower_bot import serial_manager as sm
 
@@ -471,3 +472,73 @@ def test_write_dropped_during_device_reset_window(monkeypatch):
     assert mgr.is_ready() is True
     assert mgr.write(b'3,4\n') is True
     assert written == [b'3,4\n']
+
+
+class FakePort:
+    """Port that records writes and serves `incoming`."""
+
+    def __init__(self, *args, **kwargs):
+        self.kwargs = kwargs
+        self.is_open = True
+        self.written = []
+        self.incoming = b""
+        self.error = None
+
+    def write(self, data):
+        if self.error:
+            raise self.error
+        self.written.append(data)
+
+    @property
+    def in_waiting(self):
+        return len(self.incoming)
+
+    def read(self, size):
+        data, self.incoming = self.incoming[:size], self.incoming[size:]
+        return data
+
+    def close(self):
+        self.is_open = False
+
+
+def connected(monkeypatch, clock):
+    monkeypatch.setattr(sm, 'serial', type('X', (), {'Serial': FakePort}))
+    monkeypatch.setattr(sm, 'time', type('T', (), {'time': staticmethod(lambda: clock[0]),
+                                                   'sleep': staticmethod(lambda s: None)}))
+    mgr = sm.SerialManager(device_reset_seconds=0)
+    mgr.connect()
+    return mgr
+
+
+def test_write_timeout_drops_the_line_and_keeps_the_port(monkeypatch):
+    mgr = connected(monkeypatch, [100.0])
+    assert 0 < mgr.ser.kwargs["write_timeout"] <= 0.5
+    mgr.ser.error = SerialTimeoutException("buffer full")
+    assert mgr.send_position(1, 2) is False
+    assert mgr.is_connected()
+
+
+def test_heartbeat_only_after_a_second_of_silence(monkeypatch):
+    clock = [100.0]
+    mgr = connected(monkeypatch, clock)
+    assert mgr.send_heartbeat() is True
+    clock[0] += 0.5
+    assert mgr.send_heartbeat() is False
+    mgr.send_position(1, 2)
+    clock[0] += 0.9
+    assert mgr.send_heartbeat() is False
+    clock[0] += 0.2
+    assert mgr.send_heartbeat() is True
+    assert mgr.ser.written == [b"-\n", b"1,2\n", b"-\n"]
+
+
+def test_status_lines_are_kept_apart_from_the_log(monkeypatch):
+    clock = [100.0]
+    mgr = connected(monkeypatch, clock)
+    assert mgr.get_status() is None
+    mgr.ser.incoming = b"S:tracking,90,91,140,80,90,72\r\nI: hello\r\n"
+    mgr.read_stdout()
+    assert mgr.get_status() == ("tracking", (90, 91, 140, 80, 90, 72))
+    assert mgr.get_stdout_buffer() == ["I: hello"]
+    clock[0] += 5
+    assert mgr.get_status() is None  # stale

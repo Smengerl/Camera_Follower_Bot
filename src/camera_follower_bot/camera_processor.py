@@ -255,6 +255,9 @@ def main():
                 fontScale=0.7,
             )
 
+            # sends only if nothing else was sent for a second (no face)
+            serial_mgr.send_heartbeat()
+
             # Read any available stdout from the device
             serial_mgr.read_stdout()
 

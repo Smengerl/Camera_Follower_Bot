@@ -40,6 +40,8 @@ class DummySerialManager:
     Implements the minimal methods used by CameraProcessor so the
     main loop runs but no data is sent.
     """
+    port = baud = "none"  # shown by the camera loop while not connected
+
     def __init__(self, *args, **kwargs):
         pass
 
@@ -60,6 +62,9 @@ class DummySerialManager:
             logger.debug(f"[no-serial] {error_x},{error_y}")
         return True
     
+    def send_heartbeat(self):
+        return False
+
     def read_stdout(self):
         return False
     
