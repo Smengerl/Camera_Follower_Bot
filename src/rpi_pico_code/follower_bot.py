@@ -162,10 +162,6 @@ class ServoController:
         self.neck_ver_target = 90
 
         # servos
-        # FIXME(code-review): eye servos are never written on the AUTO path until
-        # move_eyes() sees an error > DEADZONE_EYE. With a centered face their PWM
-        # duty stays 0 (no pulse) and the eyeballs hang limp. Call self.calibrate()
-        # (or at least write the eye servos) once at startup.
         self.servo_eyes_hor = ServoConfig(pin=10, min_pos=40, max_pos=140, default=90)
         self.servo_eyes_ver = ServoConfig(pin=11, min_pos=40, max_pos=140, default=90)
         self.servo_left_lid = ServoConfig(pin=12, min_pos=90, max_pos=170, default=90)
@@ -324,6 +320,7 @@ def main():
     neck_flag = False
     neck_trigger_time = 0
     blink_trigger_time = 0
+    eyes_initialized = False
 
     # quick LED flash on start to indicate boot
     hw.led_flash(times=2, interval=0.12)
@@ -339,6 +336,11 @@ def main():
             elif mode == Mode.AUTO:
                 # auto mode
                 if hw.is_enabled():
+                    if not eyes_initialized:
+                        # no PWM signal until the first write: center the eyes, else they hang limp
+                        controller.servo_eyes_hor.calibrate()
+                        controller.servo_eyes_ver.calibrate()
+                        eyes_initialized = True
                     read_line = reader.read_latest()
                     if read_line is not None:
                         (x_err, y_err, relax_cmd) = read_line

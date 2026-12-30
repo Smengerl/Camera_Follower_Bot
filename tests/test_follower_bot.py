@@ -95,3 +95,19 @@ def test_relax_command_ends_loop_and_relaxes_all_servos(bot, capsys):
     assert bot.now < 1000
     assert bot.relaxed == {10, 11, 12, 13, 14, 15}
     assert "ACK_RELAX" in capsys.readouterr().out
+
+
+def test_eye_servos_get_a_signal_with_a_centered_face(bot):
+    bot.run(3)
+    assert EYE_HOR in bot.pulses and EYE_VER in bot.pulses
+
+
+def test_eye_servos_stay_off_while_disabled_and_start_once_enabled(bot):
+    bot.levels[ENABLE_PIN] = 0
+    bot.run(3)
+    assert EYE_HOR not in bot.pulses and EYE_VER not in bot.pulses
+
+    bot.levels[ENABLE_PIN] = 1
+    bot.now = 0
+    bot.run(3)
+    assert EYE_HOR in bot.pulses and EYE_VER in bot.pulses
