@@ -60,4 +60,4 @@ def test_after_the_servo_sweep_the_eyes_start_from_the_middle(bot):
         return "D0,0\n"
 
     bot.run(20, script)
-    assert stages == [120] and bot.angle(EYE_HOR) == 90
+    assert stages[0] > 90 and bot.angle(EYE_HOR) == 90

@@ -35,17 +35,20 @@ WAKE_MS = 1000
 SLEEP_NECK_VER = 65            # the head sinks to this angle before the servos are released
 
 # eyes
-DEADZONE_EYE = 2.5        # degrees: no eye movement while the face is this close to the centre
-KP = 3.0                  # share of the distance beyond the dead zone the eyes cover per second
-ERROR_VALID_MS = 100      # the eyes keep moving on the last picture's error at most this long
+DEADZONE_EYE = 1.5        # degrees: no eye movement while the face is this close to the centre
+EYE_SPEED_DEG_PER_S = 300
+CAMERA_DELAY_MS = 150     # from a movement until the picture of it arrives here; not measured (issue #21)
+BLUR_DEG = 8              # a picture taken while the gaze moved further than this is ignored
 
 # neck
-DEADZONE_NECK = 15        # degrees the eyes must be off centre before the head follows
-NECK_DELAY_MS = 1200      # ... and for how long
-NECK_HOR_SHARE = 0.6      # part of the gaze direction the head takes over; the eyes cover the rest
-                          # (gears and linkages: mechanics.py)
-NECK_VER_SHARE = 0.6
-NECK_SPEED_DEG_PER_S = 45   # degrees of the head
+DEADZONE_NECK = 15        # degrees the eyes would have to turn before the head helps at all
+NECK_FULL_SHARE_DEG = 30  # from this turn on the head takes its full share
+NECK_HOR_SHARE = 0.6      # part of a big turn the head takes over (gears and linkages: mechanics.py)
+NECK_VER_SHARE = 0.4      # people move the head less up and down than to the side
+EYE_VER_COMFORT = 15      # ... but takes everything the eyes would have to turn further than this
+NECK_DELAY_MS = 50        # the head starts this long after the eyes
+NECK_SPEED_DEG_PER_S = 45      # degrees of the head
+NECK_ACCEL_DEG_PER_S2 = 250    # how quickly it gets to that speed and stops again
 
 # lids and blinking
 LID_SYNC_OFFSET = -30     # degrees added to the lid position, see TODO in lids.py

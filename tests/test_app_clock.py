@@ -1,7 +1,7 @@
 """The tick counter wraps around on MicroPython; the app must hide that from the behaviour."""
 import pytest
 
-from pico_harness import EYE_HOR, LID_LEFT, NECK_HOR
+from pico_harness import LID_LEFT, NECK_HOR
 
 
 def test_loop_survives_tick_counter_wraparound(bot):
@@ -21,12 +21,12 @@ def test_neck_delay_across_tick_counter_wraparound(bot, start):
     def script(t):
         if bot.angle(NECK_HOR) != 90:
             moved.append(t)
-        if t >= start and bot.angle(EYE_HOR) < 119:
-            return "D-1026,0\n"  # turns the eyes by 30 degrees within a tenth of a second
+        if start <= t < start + 0.05:
+            return "D-300,0\n"  # the face is 30 degrees to the side
         return "D0,0\n"  # a face in the centre, so it does not look around
 
     bot.run(start + 4, script)
-    assert start + 1.2 <= moved[0] <= start + 1.8
+    assert start <= moved[0] <= start + 0.6
 
 
 def test_tick_wraparound_during_a_cycle_does_not_stall_the_loop(bot):

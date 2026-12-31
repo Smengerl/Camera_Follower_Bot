@@ -102,7 +102,7 @@ def test_a_slider_changes_the_running_behaviour(view):
 
 
 @pytest.mark.parametrize("body", [{"name": "NECK_DELAY_MS", "value": -1}, {"name": "LIMITS", "value": 1},
-                                  {"name": "KP", "value": "0.05"}, {"name": "MIN_BLINK_WAIT_MS", "value": 9000}])
+                                  {"name": "DEADZONE_EYE", "value": "1"}, {"name": "MIN_BLINK_WAIT_MS", "value": 9000}])
 def test_odd_values_are_refused(view, body):
     with pytest.raises(HTTPError) as error:
         post(view, "/values", body)
@@ -114,7 +114,7 @@ def test_other_websites_cannot_reach_it(view):
         get(view, "/state", Host="evil.example")
     for path in ("/values", "/save"):
         with pytest.raises(HTTPError) as error:  # what a plain cross-site form would send
-            post(view, path, {"name": "KP", "value": 0.05}, content_type="text/plain")
+            post(view, path, {"name": "DEADZONE_EYE", "value": 1}, content_type="text/plain")
         assert error.value.code == 403
 
 
@@ -124,8 +124,8 @@ def test_saving_changes_only_the_numbers(tmp_path):
     path.write_text(original, encoding="utf-8")
     assert view3d.save_values(path) == []
     view3d.set_value("NECK_DELAY_MS", 400)
-    view3d.set_value("KP", 1.5)
-    assert sorted(view3d.save_values(path)) == ["KP", "NECK_DELAY_MS"]
+    view3d.set_value("DEADZONE_EYE", 2.5)
+    assert sorted(view3d.save_values(path)) == ["DEADZONE_EYE", "NECK_DELAY_MS"]
     changed = [(a, b) for a, b in zip(original.splitlines(), path.read_text(encoding="utf-8").splitlines()) if a != b]
-    assert [b.split("#")[0].split() for _, b in changed] == [["KP", "=", "1.5"], ["NECK_DELAY_MS", "=", "400"]]
+    assert [b.split("#")[0].split() for _, b in changed] == [["DEADZONE_EYE", "=", "2.5"], ["NECK_DELAY_MS", "=", "400"]]
     assert all(a.split("#")[1:] == b.split("#")[1:] for a, b in changed)

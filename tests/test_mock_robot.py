@@ -35,8 +35,8 @@ def test_output_does_not_arrive_before_its_time(monkeypatch):
 def test_eyes_move_and_logs_arrive(monkeypatch):
     sim = SimClock(monkeypatch)
     status_after(sim, 0.5)
-    sim.manager.send_position(-102.6, 0)
-    assert status_after(sim, 1.0)[1][0] == 120
+    sim.manager.send_position(-10, 0)
+    assert status_after(sim, 1.0)[1][0] == 99
     assert any(line.startswith("I: State: tracking") for line in sim.manager.get_stdout_buffer())
 
 

@@ -35,7 +35,8 @@ def build_parser():
                    help='Simulation: degrees of gaze per degree of neck, instead of the measured mechanics')
     p.add_argument('--view3d', nargs='?', const=ROBOT_FILES, metavar='ZIP',
                    help='Simulation with a 3D view in the browser; ZIP with the print files (default: models/robot.zip)')
-    p.add_argument('--sim-delay', type=float, default=0.0, help='Simulation: camera delay in seconds')
+    p.add_argument('--sim-delay', type=float, default=0.15,
+                   help='Simulation: camera delay in seconds (default: 0.15, not measured)')
     p.add_argument('--rotate180', dest='rotate180', default=True, action='store_true', help='Rotate camera image by 180 degrees (default: enabled)')
     p.add_argument('--no-rotate180', dest='rotate180', action='store_false', help='Do not rotate camera image by 180 degrees')
     p.add_argument('--flip', dest='flip', default=True, action='store_true', help='Flip camera image horizontally (default: enabled)')
