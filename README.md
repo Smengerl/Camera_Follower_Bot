@@ -73,7 +73,7 @@ It is designed for hobbyists and developers who want to build a camera-based tra
 
 4. Connect a microcontroller running MicroPython via USB and upload the whole content of `src/rpi_pico_code/` to the device, including the folder `behaviour/`. `main.py` starts automatically and replaces an older `main.py` (the former `follower_bot.py`); `follower_bot.py` and `input_reader.py` can be deleted from the device. The code uses the `logging` package from [micropython-lib](https://github.com/micropython/micropython-lib); install it on the device if your firmware does not include it. Reboot the microcontroller and leave it connected to your computer. Update the robot and the computer together: if one speaks an older protocol, every line is refused with the warning `Invalid input data`.
 
-   How the robot moves (dead zones, neck delay and speed, blink timing, servo limits) is set in `src/rpi_pico_code/behaviour/tuning.py`.
+   How the robot moves (dead zones, neck delay and speed, blink timing, looking away and idle glances, servo limits) is set in `src/rpi_pico_code/behaviour/tuning.py`.
 
    What the robot does by itself:
    - No face for 3 s: it looks around.

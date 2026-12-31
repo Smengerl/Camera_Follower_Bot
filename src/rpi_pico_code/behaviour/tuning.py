@@ -21,12 +21,23 @@ SWEEP_DELAY_MS = 1000     # pause between the positions of the servo sweep
 # computer
 CONNECTION_TIMEOUT_MS = 3000  # without "x,y" or "-" for this long the computer is gone
 
+# following a face
+EYE_CONTACT_MIN_MS = 2000     # looking at a face for this long, then ...
+EYE_CONTACT_MAX_MS = 5000
+LOOK_AWAY_DEG = 12            # ... this far aside (0: never)
+LOOK_AWAY_MS = 800            # ... for this long
+BETWEEN_EYES_DEG = 3.0        # the camera eye looks this far past the face, so that both eyes are about on it;
+                              # negative if the camera is in the other eye (not checked on the robot)
+
 # looking around (no face)
 IDLE_AFTER_MS = 3000          # without a face for this long
 IDLE_GAZE_MIN_MS = 2000       # a new direction every so often
 IDLE_GAZE_MAX_MS = 6000
 IDLE_GAZE_HOR = 30            # degrees to either side
 IDLE_GAZE_VER = 15            # degrees up and down
+IDLE_GLANCE_DEG = 4           # small glances around that direction in between (0: none)
+IDLE_GLANCE_MIN_MS = 500
+IDLE_GLANCE_MAX_MS = 1500
 
 # sleeping
 SLEEP_AFTER_START_MS = 300000  # switched on and no computer ever showed up
