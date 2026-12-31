@@ -27,7 +27,7 @@ def test_validate_model_path_passes_with_file(tmp_path):
 def test_simulation_with_a_script_needs_neither_model_nor_camera(monkeypatch):
     from camera_follower_bot.sim import loop
     calls = []
-    monkeypatch.setattr(loop, "run", lambda source, world, manager: calls.append((source, world.neck_ratio)))
+    monkeypatch.setattr(loop, "run", lambda source, world, manager, view: calls.append((source, world.neck_ratio)))
     rc.main(["--simulate", "script", "--sim-neck-ratio", "1.6", "--model-path", "/does/not/exist"])
     assert calls == [("script", 1.6)]
 
@@ -50,3 +50,17 @@ def test_options_reach_the_camera_and_the_link(monkeypatch, tmp_path):
     assert seen["model"] == str(model) and seen["camera"] == 2
     assert seen["rest"] == ("detector", "capture", True, False)
     assert (seen["link"].port, seen["link"].baud) == ("/dev/x", 9600)
+
+
+def test_the_3d_view_alone_starts_the_mouse_simulation(monkeypatch):
+    from camera_follower_bot.sim import loop
+    calls = []
+    monkeypatch.setattr(rc, "open_view3d", lambda path: "view of " + path)
+    monkeypatch.setattr(loop, "run", lambda source, world, manager, view: calls.append((source, view)))
+    rc.main(["--view3d", "parts.zip"])
+    assert calls == [("mouse", "view of parts.zip")]
+
+
+def test_missing_print_files_say_where_to_get_them(tmp_path):
+    with pytest.raises(SystemExit, match="README"):
+        rc.open_view3d(str(tmp_path / "robot.zip"))

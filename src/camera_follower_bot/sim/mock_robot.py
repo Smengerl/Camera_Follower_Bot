@@ -18,6 +18,8 @@ from behaviour import tuning  # noqa: E402
 from link import Link  # noqa: E402
 from remote_logger import CustomFormatter  # noqa: E402
 
+from camera_follower_bot.sim.servo import Servos  # noqa: E402
+
 
 class _Clock:
     """Virtual milliseconds: sleep() passes them at once, MockRobot.run() lets real time catch up."""
@@ -36,10 +38,14 @@ class _Clock:
 
 
 class _Hardware:
-    """Servos that are exactly where they were told to be. Always switched on, never in HOLD."""
+    """What the robot program sees of its hardware; the servos behind it take time to get there.
 
-    def __init__(self):
-        self.pose = {name: tuning.default(name) for name in tuning.SERVOS}
+    Always switched on, never in HOLD."""
+
+    def __init__(self, clock):
+        self.clock = clock
+        self.pose = {name: tuning.default(name) for name in tuning.SERVOS}  # commanded
+        self.servos = Servos(self.pose)
         self.relaxed = False
 
     def is_hold(self):
@@ -54,12 +60,15 @@ class _Hardware:
     def write(self, pose):
         for name, angle in pose.items():
             self.pose[name] = tuning.clamp(name, angle)
+            self.servos.command(self.clock.ms, name, self.pose[name])
         self.relaxed = False
 
     def angles(self):
         return tuple(self.pose[name] for name in tuning.SERVOS)
 
     def relax(self):
+        for name in tuning.SERVOS:
+            self.servos.command(self.clock.ms, name, None)
         self.relaxed = True
 
 
@@ -98,7 +107,7 @@ class MockRobot:
         self._time = clock
         self._started = clock()
         self.clock = _Clock()
-        self.hw = _Hardware()
+        self.hw = _Hardware(self.clock)
         self._stdin = _Stdin()
         self._pending = deque()  # (virtual ms, bytes) the robot has printed
         self._received = bytearray()  # arrived at the host, not read yet
@@ -119,6 +128,12 @@ class MockRobot:
         now = self._now_ms()
         while self.clock.ms <= now:
             self.app.tick()
+
+    def actual_angles(self):
+        """Where the servos are now, which lags behind what the status line reports."""
+        self.run()
+        self.hw.servos.advance(self._now_ms())
+        return self.hw.servos.angles()
 
     # --- the part of serial.Serial that SerialManager uses ---
 

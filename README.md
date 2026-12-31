@@ -12,6 +12,7 @@
 - [Hardware Requirements](#hardware-requirements)
 - [Usage](#usage)
 - [Options](#options)
+- [3D view](#3d-view)
 - [Logging](#logging)
 - [Development](#development)
 - [Contributing](#contributing)
@@ -97,11 +98,32 @@ Running the `scripts/run_camera.sh` script you can pass the following parameters
 - `--baud` Serial baud rate (default: 115200)
 - `--camera-id` Camera device id for OpenCV (default: 0)
 - `--simulate [mouse|script|webcam]` Run against a simulated robot instead of the serial port. With `mouse` (default) or `script` no camera and no face model are needed: `./scripts/run_camera.sh --simulate`, then move the mouse in the window. The frame shows what the robot's camera covers, the space bar pulls and plugs the cable. With `webcam` the face found by your webcam is used.
-- `--sim-neck-ratio`, `--sim-delay` Simulation only: degrees of gaze per degree of neck servo (default 1.0) and camera delay in seconds (default 0)
+- `--view3d [ZIP]` Simulation with the robot in 3D in the browser, see below
+- `--sim-neck-ratio`, `--sim-delay` Simulation only: degrees of gaze per degree of neck servo instead of the measured mechanics, and camera delay in seconds (default 0)
 - `--rotate180` / `--no-rotate180` Rotate camera image by 180 degrees (default: enabled)
 - `--flip` / `--no-flip` Flip camera image horizontally (default: enabled)
 - `--log-level` Set logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL; default: INFO)
 - `--log-file` Path to log file (default: stdout only)
+
+## 3D view
+
+Shows the simulated robot as it is built: the printed parts, the six MG90S servos, gear and linkages.
+
+1. The printed parts are Will Cogley's [Person Tracking Eye Mechanism and Bot](https://www.printables.com/model/1390782) (CC BY-NC-SA 4.0, therefore not part of this repository). Download its files and save the zip as `models/robot.zip`.
+2. Start it, no camera and no face model needed:
+
+```bash
+./scripts/run_camera.sh --view3d
+```
+
+The browser opens, and the usual simulation window stays: move the mouse there to move the face. Drag to turn the view, shift-drag to move it, scroll to zoom. `--simulate script` or `webcam` work as well.
+
+The sliders change the values of `tuning.py` in the running simulation. "save to tuning.py" writes them into the file; upload it to the robot to use them there.
+
+How close this is to the real robot:
+- Joint positions and linkages are measured from the print files (`sim/kinematics.py`). The neck turns 28/38 of its servo, the right lid (as you see it) opens half as far as the left one with the limits in `tuning.py`.
+- Servo speeds and accelerations are estimates (`sim/servo.py`). Backlash and the head sagging under its weight are not simulated.
+- Assumed, not checked on a robot: `neck_ver` 90 is the pose of the print files (head leaning back 20 degrees), and `lid_left` is the lid you see on the left. The lower lids have no linkage in the files and are placed so that the eye closes.
 
 ## Logging
 
@@ -119,7 +141,7 @@ The logging system provides different log levels:
 
 ## Development
 
-- The package lives under `src/camera_follower_bot`: `vision.py` (camera and face detection), `link.py` (serial connection), `preview.py` (everything on screen), `app.py` (the loop joining them), `sim/` (simulated robot). Tests live in `tests/` and `pytest.ini` adds `src` to PYTHONPATH.
+- The package lives under `src/camera_follower_bot`: `vision.py` (camera and face detection), `link.py` (serial connection), `preview.py` (everything on screen), `app.py` (the loop joining them), `sim/` (simulated robot: `mock_robot.py` runs the robot's program, `servo.py` and `kinematics.py` move it, `view3d.py` draws it). Tests live in `tests/` and `pytest.ini` adds `src` to PYTHONPATH.
 - The test image `tests/testimage.png` is AI-generated. It shows no real person.
 - To run tests using the venv python explicitly:
 

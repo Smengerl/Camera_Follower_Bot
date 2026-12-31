@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Camera Follower Bot - 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1f23; color: #ddd; font: 13px system-ui, sans-serif; }
+  body { display: flex; }
+  #view { position: relative; flex: 1; min-width: 0; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  #info { position: absolute; left: 10px; top: 8px; white-space: pre; font: 12px ui-monospace, monospace; pointer-events: none; }
+  #bar { position: absolute; left: 10px; bottom: 8px; display: flex; gap: 6px; align-items: center; }
+  #side { width: 270px; overflow-y: auto; padding: 8px 12px; background: #26292e; }
+  #side label { display: block; margin: 7px 0 0; font-size: 11px; }
+  #side output { float: right; }
+  input[type=range] { width: 100%; margin: 0; }
+  button { background: #3a3f46; color: #eee; border: 0; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+</style>
+<div id="view">
+  <canvas></canvas>
+  <div id="info">loading the parts ...</div>
+  <div id="bar">
+    <button data-view="0,0">front</button>
+    <button data-view="1.5708,0">side</button>
+    <button data-view="0,1.45">top</button>
+    <button data-view="0.6,0.3">angled</button>
+    <label><input type="checkbox" id="shell" checked> shell</label>
+    <label><input type="checkbox" id="servos" checked> servos</label>
+  </div>
+</div>
+<div id="side">
+  <button id="save">save to tuning.py</button>
+  <div id="message"></div>
+  <div id="sliders"></div>
+</div>
+<script>
+const canvas = document.querySelector("canvas");
+const gl = canvas.getContext("webgl2", {antialias: true});
+
+const program = gl.createProgram();
+for (const [type, source] of [[gl.VERTEX_SHADER, `#version 300 es
+    in vec3 position; uniform mat4 model, view; out vec3 world;
+    void main() { vec4 p = model * vec4(position, 1.0); world = p.xyz; gl_Position = view * p; }`],
+  [gl.FRAGMENT_SHADER, `#version 300 es
+    precision highp float; in vec3 world; uniform vec3 color, eye; out vec4 result;
+    void main() {
+      vec3 n = normalize(cross(dFdx(world), dFdy(world)));
+      vec3 l = normalize(eye - world + vec3(0.0, 0.0, 150.0));
+      result = vec4(color * (0.3 + 0.7 * abs(dot(n, l))), 1.0);
+    }`]]) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program, shader);
+}
+gl.linkProgram(program);
+gl.useProgram(program);
+const uniform = name => gl.getUniformLocation(program, name);
+const [uModel, uView, uColor, uEye] = ["model", "view", "color", "eye"].map(uniform);
+const aPosition = gl.getAttribLocation(program, "position");
+gl.enable(gl.DEPTH_TEST);
+
+function mesh(floats) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, floats, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(aPosition);
+  gl.vertexAttribPointer(aPosition, 3, gl.FLOAT, false, 0, 0);
+  return {vao, count: floats.length / 3};
+}
+
+function color(group, kind) {
+  if (kind === "servo") return [0.15, 0.4, 0.85];
+  if (kind === "shell") return [0.78, 0.76, 0.72];
+  if (group.startsWith("eye_")) return [0.95, 0.95, 0.93];
+  if (group.startsWith("lid")) return group.includes("_horn") || group.includes("_link") ? [0.8, 0.5, 0.3] : [0.85, 0.66, 0.52];
+  if (group === "base") return [0.35, 0.37, 0.4];
+  if (/horn|link|rod|crank|pinion/.test(group)) return [0.85, 0.55, 0.2];
+  return [0.55, 0.57, 0.62];
+}
+
+// a dark disc in front of each eyeball shows where it looks (in the files' 20 degree tilt)
+function iris(x) {
+  const centre = [x, 16.88, 21.15], f = [0, -0.940, 0.342], u = [0, 0.342, 0.940], r = [1, 0, 0];
+  const at = (radius, angle, depth) => centre.map((c, i) =>
+    c + f[i] * depth + radius * (Math.cos(angle) * r[i] + Math.sin(angle) * u[i]));
+  const out = [];
+  for (let k = 0; k < 32; k++) out.push(...at(0, 0, 16.6), ...at(6, k / 16 * Math.PI, 15.4), ...at(6, (k + 1) / 16 * Math.PI, 15.4));
+  return mesh(new Float32Array(out));
+}
+
+function cube(size) {
+  const out = [];
+  for (const axis of [0, 1, 2]) for (const side of [-1, 1]) {
+    const corner = (a, b) => { const p = [a * size, b * size]; p.splice(axis, 0, side * size); return p; };
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) out.push(...corner(a, b));
+  }
+  return mesh(new Float32Array(out));
+}
+
+const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+let yaw = 0.6, pitch = 0.3, distance = 520, target = [0, 45, -15], parts = [], state = {};
+let irises, marker;
+
+function perspective(aspect) {
+  const f = 1 / Math.tan(0.3), near = 10, far = 4000;
+  return [f / aspect,0,0,0, 0,f,0,0, 0,0,(far + near) / (near - far),2 * far * near / (near - far), 0,0,-1,0];
+}
+function camera() {  // orbit around the target; z is up, yaw 0 looks at the face of the robot
+  const back = [Math.sin(yaw) * Math.cos(pitch), -Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)];
+  const right = [Math.cos(yaw), Math.sin(yaw), 0];
+  const up = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
+  const eye = target.map((t, i) => t + back[i] * distance);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const view = [...right, -dot(right, eye), ...up, -dot(up, eye), ...back, -dot(back, eye), 0,0,0,1];
+  return {view, eye, right, up};
+}
+const multiply = (a, b) => a.map((_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + a[i - i % 4 + k] * b[k * 4 + i % 4], 0));
+
+function draw() {
+  const scale = window.devicePixelRatio || 1;
+  const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0.11, 0.12, 0.14, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const {view, eye} = camera();
+  gl.uniformMatrix4fv(uView, true, multiply(perspective(w / h), view));
+  gl.uniform3fv(uEye, eye);
+  const paint = (item, model, rgb) => {
+    gl.uniformMatrix4fv(uModel, true, model);
+    gl.uniform3fv(uColor, rgb);
+    gl.bindVertexArray(item.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, item.count);
+  };
+  const matrices = state.matrices || {};
+  const shell = document.getElementById("shell").checked, servos = document.getElementById("servos").checked;
+  for (const part of parts) {
+    if ((part.kind === "shell" && !shell) || (part.kind === "servo" && !servos)) continue;
+    paint(part, matrices[part.group] || identity, part.color);
+  }
+  if (irises) {
+    paint(irises[0], matrices.eye_l || identity, [0.1, 0.25, 0.35]);
+    paint(irises[1], matrices.eye_r || identity, [0.1, 0.25, 0.35]);
+  }
+  if (marker && state.face) {  // the face the robot is shown, 35 cm from its eyes
+    const hor = state.face[0] * Math.PI / 180, ver = (state.face[1] + 20) * Math.PI / 180;
+    const at = [350 * Math.sin(hor) * Math.cos(ver), 16.9 - 350 * Math.cos(hor) * Math.cos(ver), 21 + 350 * Math.sin(ver)];
+    paint(marker, [1,0,0,at[0], 0,1,0,at[1], 0,0,1,at[2], 0,0,0,1], [0.95, 0.75, 0.2]);
+  }
+}
+
+let dragging = null;
+canvas.addEventListener("pointerdown", e => { dragging = [e.clientX, e.clientY, e.shiftKey]; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerup", () => dragging = null);
+canvas.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  const dx = e.clientX - dragging[0], dy = e.clientY - dragging[1];
+  if (dragging[2]) {
+    const {right, up} = camera();
+    target = target.map((t, i) => t + (up[i] * dy - right[i] * dx) * distance / 900);
+  } else {
+    yaw -= dx / 150;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch + dy / 150));
+  }
+  dragging = [e.clientX, e.clientY, dragging[2]];
+});
+canvas.addEventListener("wheel", e => { e.preventDefault(); distance = Math.max(120, Math.min(2000, distance * (1 + e.deltaY / 800))); }, {passive: false});
+for (const button of document.querySelectorAll("[data-view]"))
+  button.onclick = () => { [yaw, pitch] = button.dataset.view.split(",").map(Number); };
+
+const names = ["eyes hor", "eyes ver", "lid left", "lid right", "neck hor", "neck ver"];
+function describe() {
+  if (!state.state) return "waiting for the robot ...";
+  const rows = names.map((n, i) => `${n.padEnd(10)}${String(state.commanded[i]).padStart(4)}${state.actual[i].toFixed(1).padStart(8)}`);
+  return `state  ${state.state}\ngaze   ${state.gaze[0]}° right, ${state.gaze[1]}° up\n\nservo     sent      is\n${rows.join("\n")}`;
+}
+
+async function poll() {
+  try { state = await (await fetch("/state")).json(); document.getElementById("info").textContent = describe(); }
+  catch { document.getElementById("info").textContent = "the simulation has ended"; }
+  draw();
+  setTimeout(poll, 30);
+}
+
+const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then(r => r.json());
+const message = text => document.getElementById("message").textContent = text;
+
+async function sliders() {
+  for (const value of await (await fetch("/values")).json()) {
+    const label = document.createElement("label");
+    label.innerHTML = `${value.name}<output>${value.value}</output><input type="range" name="${value.name}" min="${value.min}" max="${value.max}" step="${value.step}">`;
+    const input = label.querySelector("input"), output = label.querySelector("output");
+    input.value = value.value;
+    input.oninput = async () => {
+      const answer = await post("/values", {name: value.name, value: Number(input.value)});
+      output.textContent = input.value;
+      message(answer.error || "");
+    };
+    document.getElementById("sliders").append(label);
+  }
+}
+document.getElementById("save").onclick = async () => {
+  const answer = await post("/save", {});
+  message(answer.error || (answer.saved.length ? "saved: " + answer.saved.join(", ") : "nothing changed"));
+};
+
+async function load() {
+  const scene = await (await fetch("/scene")).json();
+  // one after the other: the small server drops connections when all are asked for at once
+  for (const [i, part] of scene.entries()) {
+    const floats = new Float32Array(await (await fetch("/mesh/" + i)).arrayBuffer());
+    parts.push({...part, ...mesh(floats), color: color(part.group, part.kind)});
+  }
+  irises = [iris(37.5), iris(-37.5)];
+  marker = cube(9);
+  await sliders();
+  poll();
+}
+load().catch(error => document.getElementById("info").textContent = "could not load: " + error.message);
+</script>
+</html>

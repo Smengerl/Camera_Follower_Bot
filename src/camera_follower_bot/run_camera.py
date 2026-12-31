@@ -15,6 +15,7 @@ import sys
 import os
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "../../models/blaze_face_short_range.tflite")
+ROBOT_FILES = os.path.join(os.path.dirname(__file__), "../../models/robot.zip")
 
 ## Logger is now set up after parsing CLI args in main()
 logger = None
@@ -28,7 +29,10 @@ def build_parser():
     p.add_argument('--camera-id', type=int, default=0, help='Camera device id (integer passed to OpenCV)')
     p.add_argument('--simulate', nargs='?', const='mouse', choices=['mouse', 'script', 'webcam'],
                    help='Run against a simulated robot; the face comes from the mouse (default), a script or the webcam')
-    p.add_argument('--sim-neck-ratio', type=float, default=1.0, help='Simulation: degrees of gaze per degree of neck')
+    p.add_argument('--sim-neck-ratio', type=float,
+                   help='Simulation: degrees of gaze per degree of neck, instead of the measured mechanics')
+    p.add_argument('--view3d', nargs='?', const=ROBOT_FILES, metavar='ZIP',
+                   help='Simulation with a 3D view in the browser; ZIP with the print files (default: models/robot.zip)')
     p.add_argument('--sim-delay', type=float, default=0.0, help='Simulation: camera delay in seconds')
     p.add_argument('--rotate180', dest='rotate180', default=True, action='store_true', help='Rotate camera image by 180 degrees (default: enabled)')
     p.add_argument('--no-rotate180', dest='rotate180', action='store_false', help='Do not rotate camera image by 180 degrees')
@@ -37,6 +41,19 @@ def build_parser():
     p.add_argument('--log-level', choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'], help='Set logging level')
     p.add_argument('--log-file', help='Path to log file (default: stdout only)')
     return p
+
+
+def open_view3d(path):
+    """Start the 3D view and open it in the browser."""
+    if not os.path.isfile(path):
+        sys.exit(f"Print files not found: {path}\nDownload 'STL/CAD' of Will Cogley's "
+                 "'Person Tracking Eye Mechanism and Bot' and put the zip there (see README).")
+    import webbrowser
+    from camera_follower_bot.sim.view3d import View3D
+    view = View3D(path)
+    logger.info("3D view: %s", view.url)
+    webbrowser.open(view.url)
+    return view
 
 
 def validate_model_path(path: str):
@@ -130,13 +147,21 @@ def main(argv=None):
     # Quick dependency check before importing heavy modules.
     check_dependencies()
 
+    if args.view3d and not args.simulate:
+        args.simulate = 'mouse'
+    view = None
     if args.simulate:
-        from camera_follower_bot.sim import loop
+        from camera_follower_bot.sim import kinematics, loop
         from camera_follower_bot.sim.world import World
-        world = World(neck_ratio=args.sim_neck_ratio, delay_s=args.sim_delay)
+        if args.sim_neck_ratio is None:
+            world = World(delay_s=args.sim_delay, mechanics=kinematics.gaze)
+        else:
+            world = World(neck_ratio=args.sim_neck_ratio, delay_s=args.sim_delay)
+        if args.view3d:
+            view = open_view3d(args.view3d)
         if args.simulate != 'webcam':
             # no camera and no face model needed
-            loop.run(args.simulate, world, loop.simulated_manager(logger=logger))
+            loop.run(args.simulate, world, loop.simulated_manager(logger=logger), view)
             return
 
     # Import here so CLI parsing works quickly even if heavy deps are missing
@@ -147,6 +172,7 @@ def main(argv=None):
 
     if args.simulate == 'webcam':
         link = loop.simulated_manager(logger, webcam_world=world)
+        link.view = view
     else:
         # Only forward options that were actually given so SerialManager's own
         # defaults apply for the rest.

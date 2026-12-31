@@ -7,9 +7,11 @@ from collections import deque
 
 
 class World:
-    def __init__(self, px_per_degree=10, neck_ratio=1.0, delay_s=0.0, width=640, height=480):
+    def __init__(self, px_per_degree=10, neck_ratio=1.0, delay_s=0.0, width=640, height=480, mechanics=None):
         """`neck_ratio`: degrees of gaze per degree of neck servo. `delay_s`: how far the camera
-        picture lags. `width`/`height`: picture size, width=None sees everything."""
+        picture lags. `width`/`height`: picture size, width=None sees everything. `mechanics`: the
+        real gaze for six servo angles (kinematics.gaze), then every servo has its own ratio."""
+        self.mechanics = mechanics
         self.px_per_degree = px_per_degree
         self.neck_ratio = neck_ratio
         self.delay_s = delay_s
@@ -19,6 +21,9 @@ class World:
 
     def gaze(self, angles):
         """Where the camera looks, from the six angles of a status line."""
+        if self.mechanics:
+            hor, ver = self.mechanics(angles)
+            return 90 + hor, 90 + ver
         eye_hor, eye_ver, _, _, neck_hor, neck_ver = angles
         return (90 + self.neck_ratio * (neck_hor - 90) + (eye_hor - 90),
                 90 + self.neck_ratio * (neck_ver - 90) + (eye_ver - 90))

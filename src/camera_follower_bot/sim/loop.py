@@ -34,14 +34,28 @@ class WebcamSimulation(SerialManager):
     def __init__(self, world, **kwargs):
         super().__init__(**kwargs)
         self.world = world
+        self.view = None  # a View3D to keep up to date
+        self._face = None
+
+    def read_stdout(self):
+        super().read_stdout()
+        if self.view:
+            self.view.show(self, self._face)
 
     def send_position(self, error_x, error_y):
         status = self.get_status()
         if not status:
             return False
         # shortcut: assumes World.px_per_degree for the webcam, use its field of view when that matters
-        seen = self.world.look(time.monotonic(), self.world.direction(error_x, error_y), status[1])
+        self._face = self.world.direction(error_x, error_y)
+        seen = self.world.look(time.monotonic(), self._face, seeing(self, status))
         return seen is not None and super().send_position(*seen)
+
+
+def seeing(manager, status):
+    """The angles the camera's view depends on: where the servos are, not what was commanded."""
+    actual = getattr(manager.ser, "actual_angles", None)
+    return actual() if actual else status[1]
 
 
 def step(now_s, face, world, manager, plugged_in=True):
@@ -50,13 +64,13 @@ def step(now_s, face, world, manager, plugged_in=True):
     if not plugged_in:
         return
     status = manager.get_status()
-    error = world.look(now_s, face, status[1]) if status else None
+    error = world.look(now_s, face, seeing(manager, status)) if status else None
     if error:
         manager.send_position(*error)
     manager.send_heartbeat()
 
 
-def run(source, world, manager):
+def run(source, world, manager, view=None):
     """Show the room with face and robot until Esc. `source` is "mouse" or "script".
 
     Space pulls and plugs the cable."""
@@ -72,6 +86,8 @@ def run(source, world, manager):
             now = time.monotonic() - started
             face = script_face(now) if source == "script" else mouse[0]
             step(now, face, world, manager, plugged_in)
+            if view:
+                view.show(manager, face)
             cv2.imshow(WINDOW, preview.draw_room(face, manager.get_status(),
                                                  manager.get_stdout_buffer(max_lines=5), world, plugged_in))
             key = cv2.waitKey(30) & 0xFF
