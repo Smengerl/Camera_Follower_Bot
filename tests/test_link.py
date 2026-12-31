@@ -2,7 +2,7 @@ import time
 import pytest
 from serial import SerialTimeoutException
 
-from camera_follower_bot import serial_manager as sm
+from camera_follower_bot import link as sm
 
 
 class DummySerialOK:

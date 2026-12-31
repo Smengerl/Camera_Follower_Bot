@@ -1,10 +1,11 @@
 """The host loop for a simulated robot, with the face from the mouse or a script."""
 import time
+from functools import partial
 
 import cv2
 
 from camera_follower_bot import preview
-from camera_follower_bot.serial_manager import SerialManager
+from camera_follower_bot.link import SerialManager
 from camera_follower_bot.sim.mock_robot import MockRobot
 
 WINDOW = "Camera Follower Bot - simulation"
@@ -18,15 +19,21 @@ def script_face(now_s):
     return next(face for start, face in reversed(SCRIPT) if now_s % SCRIPT_LENGTH_S >= start)
 
 
-def simulated_manager(cls=SerialManager, logger=None, **robot):
-    """A SerialManager (or subclass) whose port is a MockRobot; `robot` is passed on to it."""
-    return cls(port="simulation", port_factory=lambda *args, **kwargs: MockRobot(**robot),
+def simulated_manager(logger=None, webcam_world=None, **robot):
+    """A SerialManager whose port is a MockRobot; `robot` is passed on to it.
+
+    With `webcam_world` it takes the errors of a fixed webcam, see WebcamSimulation."""
+    make = partial(WebcamSimulation, webcam_world) if webcam_world else SerialManager
+    return make(port="simulation", port_factory=lambda *args, **kwargs: MockRobot(**robot),
                device_reset_seconds=0, logger_instance=logger)
 
 
 class WebcamSimulation(SerialManager):
     """The webcam stands in for the world: the face it sees is placed in the robot's world."""
-    world = None  # set by run_camera
+
+    def __init__(self, world, **kwargs):
+        super().__init__(**kwargs)
+        self.world = world
 
     def send_position(self, error_x, error_y):
         status = self.get_status()

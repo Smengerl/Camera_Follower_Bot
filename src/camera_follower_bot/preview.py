@@ -1,4 +1,4 @@
-"""Draws the robot from its status line, for the real robot and the simulation alike."""
+"""Everything on screen: the camera window, the simulated room and the robot drawn from its status."""
 import cv2
 import numpy as np
 
@@ -43,6 +43,56 @@ def draw_robot(image, status, left, top):
         if covered:
             cv2.rectangle(image, (eye_x - radius, y - radius), (eye_x + radius, y - radius + covered), SKIN, -1)
     _text(image, state, left + 8, top + ROBOT_HEIGHT - 8)
+
+
+CAMERA_WINDOW = "Mediapipe Face Tracking"
+ESC = 27
+MAX_LINES, MAX_LINE_LENGTH = 10, 80  # of the robot's log in the camera window
+
+
+def _label(image, text, x, y, color=WHITE):
+    cv2.putText(image, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color)
+
+
+def draw_camera(sight, link, frames_sent):
+    """Draw faces, connection state, the robot's log and the robot itself onto `sight.image`."""
+    image = sight.image
+    for face in sight.faces:
+        box = face.bounding_box
+        score = face.categories[0].score if face.categories else 0.0
+        color = (0, 255, 0) if face is sight.target else (0, 170, 170)  # rejected faces are dimmer
+        cv2.rectangle(image, (box.origin_x, box.origin_y),
+                      (box.origin_x + box.width, box.origin_y + box.height), color, 2)
+        cv2.putText(image, f"{score:.2f}", (box.origin_x, max(10, box.origin_y - 5)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1)
+
+    if not link.is_connected():
+        _label(image, f"Not connected (Port: {link.port}, Baud: {link.baud}) - Press Esc to exit", 10, 25, (0, 0, 255))
+    elif not link.is_ready():
+        _label(image, "Connecting (device resetting) - Press Esc to exit", 10, 25, (0, 165, 255))
+    else:
+        _label(image, f"Connected - Frames sent: {frames_sent} - Press Esc to exit", 10, 25)
+
+    text = f"Error X: {sight.error[0]} px, Error Y: {sight.error[1]} px" if sight.error else "No face detected"
+    _label(image, text, 10, image.shape[0] - 20)
+
+    color = WHITE if link.is_connected() else (100, 100, 100)
+    for index, line in enumerate(link.get_stdout_buffer(max_lines=MAX_LINES)):
+        _label(image, line[:MAX_LINE_LENGTH], 10, 80 + index * 20, color)
+
+    status = link.get_status()  # what the robot reports about itself, top right
+    if status:
+        draw_robot(image, status, image.shape[1] - ROBOT_WIDTH, 40)
+
+
+def show(image):
+    """Show the camera picture; returns the key pressed meanwhile."""
+    cv2.imshow(CAMERA_WINDOW, image)
+    return cv2.waitKey(1) & 0xFF
+
+
+def close():
+    cv2.destroyAllWindows()
 
 
 def room_point(direction):

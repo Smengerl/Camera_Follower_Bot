@@ -55,8 +55,7 @@ def test_mock_starts_with_only_src_on_the_path():
 
 def test_webcam_face_is_turned_into_what_the_robot_sees(monkeypatch):
     sim = SimClock(monkeypatch)
-    manager = loop.simulated_manager(loop.WebcamSimulation, clock=lambda: sim.now, randint=lambda low, high: 3000)
-    manager.world = World()
+    manager = loop.simulated_manager(webcam_world=World(), clock=lambda: sim.now, randint=lambda low, high: 3000)
     manager.connect()
     sent = []
     monkeypatch.setattr(manager, "write", sent.append)

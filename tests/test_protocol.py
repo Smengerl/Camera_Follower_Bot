@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from camera_follower_bot.serial_manager import SerialManager
+from camera_follower_bot.link import SerialManager
 from rpi_pico_code import protocol
 
 

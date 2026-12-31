@@ -3,7 +3,7 @@ import types
 
 import pytest
 
-from camera_follower_bot import serial_manager as sm
+from camera_follower_bot import link as sm
 from pico_harness import ENABLE_PIN, MODE_PIN
 
 

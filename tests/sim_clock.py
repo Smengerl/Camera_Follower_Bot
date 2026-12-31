@@ -1,7 +1,7 @@
 """A simulated robot behind the real SerialManager, on a clock the test sets."""
 import types
 
-from camera_follower_bot import serial_manager as sm
+from camera_follower_bot import link as sm
 from camera_follower_bot.sim import loop
 
 

@@ -35,3 +35,18 @@ def test_simulation_with_a_script_needs_neither_model_nor_camera(monkeypatch):
 def test_simulate_without_a_value_means_mouse():
     assert rc.build_parser().parse_args(["--simulate"]).simulate == "mouse"
     assert rc.build_parser().parse_args([]).simulate is None
+
+
+def test_options_reach_the_camera_and_the_link(monkeypatch, tmp_path):
+    from camera_follower_bot import app, vision
+    model = tmp_path / "model.tflite"
+    model.write_bytes(b"data")
+    seen = {}
+    monkeypatch.setattr(vision, "make_face_detector", lambda path: seen.update(model=path) or "detector")
+    monkeypatch.setattr(vision, "open_camera", lambda camera_id: seen.update(camera=camera_id) or "capture")
+    monkeypatch.setattr(app, "run", lambda link, detector, capture, rotate, flip: seen.update(
+        link=link, rest=(detector, capture, rotate, flip)))
+    rc.main(["--model-path", str(model), "--camera-id", "2", "--no-flip", "--serial-port", "/dev/x", "--baud", "9600"])
+    assert seen["model"] == str(model) and seen["camera"] == 2
+    assert seen["rest"] == ("detector", "capture", True, False)
+    assert (seen["link"].port, seen["link"].baud) == ("/dev/x", 9600)

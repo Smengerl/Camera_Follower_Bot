@@ -8,12 +8,14 @@ This script uses argparse to configure:
  - camera id
  - --simulate to run against a simulated robot (face from the mouse, a script or the webcam)
 
-It patches the `CameraProcessor` module at runtime so the existing
-`CameraProcessor.main()` can be used without modifying its signature.
+Builds the camera, the detector and the link from the options and hands them to app.run().
 """
 import argparse
 import sys
 import os
+
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "../../models/blaze_face_short_range.tflite")
+
 ## Logger is now set up after parsing CLI args in main()
 logger = None
 
@@ -22,15 +24,15 @@ def build_parser():
     p = argparse.ArgumentParser(description='Run Camera Follower with configurable options')
     p.add_argument('--serial-port', help='Serial device path')
     p.add_argument('--baud', type=int, help='Serial baud rate')
-    p.add_argument('--model-path', help='Path to the MediaPipe TFLite model')
-    p.add_argument('--camera-id', type=int, help='Camera device id (integer passed to OpenCV)')
+    p.add_argument('--model-path', default=MODEL_PATH, help='Path to the MediaPipe TFLite model')
+    p.add_argument('--camera-id', type=int, default=0, help='Camera device id (integer passed to OpenCV)')
     p.add_argument('--simulate', nargs='?', const='mouse', choices=['mouse', 'script', 'webcam'],
                    help='Run against a simulated robot; the face comes from the mouse (default), a script or the webcam')
     p.add_argument('--sim-neck-ratio', type=float, default=1.0, help='Simulation: degrees of gaze per degree of neck')
     p.add_argument('--sim-delay', type=float, default=0.0, help='Simulation: camera delay in seconds')
-    p.add_argument('--rotate180', dest='rotate180', default=None, action='store_true', help='Rotate camera image by 180 degrees (default: enabled)')
+    p.add_argument('--rotate180', dest='rotate180', default=True, action='store_true', help='Rotate camera image by 180 degrees (default: enabled)')
     p.add_argument('--no-rotate180', dest='rotate180', action='store_false', help='Do not rotate camera image by 180 degrees')
-    p.add_argument('--flip', dest='flip', default=None, action='store_true', help='Flip camera image horizontally (default: enabled)')
+    p.add_argument('--flip', dest='flip', default=True, action='store_true', help='Flip camera image horizontally (default: enabled)')
     p.add_argument('--no-flip', dest='flip', action='store_false', help='Do not flip camera image horizontally')
     p.add_argument('--log-level', choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'], help='Set logging level')
     p.add_argument('--log-file', help='Path to log file (default: stdout only)')
@@ -138,52 +140,23 @@ def main(argv=None):
             return
 
     # Import here so CLI parsing works quickly even if heavy deps are missing
-    import camera_follower_bot.camera_processor as camera_processor
-    import camera_follower_bot.serial_manager as SM
+    from camera_follower_bot import app, vision
+    from camera_follower_bot.link import SerialManager
 
-    # Override model path and camera id if provided
-    if args.model_path is not None:
-        logger.info("Setting MODEL_PATH to %s", args.model_path)
-        camera_processor.MODEL_PATH = args.model_path
-    if args.camera_id is not None:
-        logger.info("Setting CAMERA_ID to %s", args.camera_id)
-        camera_processor.CAMERA_ID = args.camera_id
-    # Set static attributes for process_frame
-    if args.rotate180 is not None:
-        logger.info("Setting ROTATE_CAMERA to %s", args.rotate180)
-        camera_processor.ROTATE_CAMERA = args.rotate180
-    if args.flip is not None:
-        logger.info("Setting FLIP_CAMERA to %s", args.flip)
-        camera_processor.FLIP_CAMERA = args.flip
+    validate_model_path(args.model_path)
 
-    # Patch SerialManager used within CameraProcessor
     if args.simulate == 'webcam':
-        loop.WebcamSimulation.world = world
-        camera_processor.SerialManager = lambda: loop.simulated_manager(loop.WebcamSimulation, logger)
+        link = loop.simulated_manager(logger, webcam_world=world)
     else:
-        if args.baud is not None:
-            logger.info("Setting SERIAL_BAUD to %s", args.baud)
-        if args.serial_port is not None:
-            logger.info("Setting SERIAL_PORT to %s", args.serial_port)
-
-        # Create a factory that returns a SerialManager configured with the CLI args.
         # Only forward options that were actually given so SerialManager's own
         # defaults apply for the rest.
-        def _factory():
-            kwargs = {"logger_instance": logger}
-            if args.serial_port is not None:
-                kwargs["port"] = args.serial_port
-            if args.baud is not None:
-                kwargs["baud"] = args.baud
-            return SM.SerialManager(**kwargs)
+        options = {name: value for name, value in (("port", args.serial_port), ("baud", args.baud))
+                   if value is not None}
+        logger.info("Serial options: %s", options or "defaults")
+        link = SerialManager(logger_instance=logger, **options)
 
-        camera_processor.SerialManager = _factory
-
-    # Validate model path before creating the detector
-    validate_model_path(camera_processor.MODEL_PATH)
-
-    # Run the existing main loop
-    camera_processor.main()
+    app.run(link, vision.make_face_detector(args.model_path), vision.open_camera(args.camera_id),
+            rotate=args.rotate180, flip=args.flip)
 
 
 if __name__ == '__main__':
