@@ -84,3 +84,12 @@ def test_falling_asleep_never_lifts_the_head():
     for now in range(4000, 6000, 100):
         brain.step(now, None, False)
     assert brain.state == SLEEP and brain.pose["neck_ver"] == low
+
+
+@pytest.mark.parametrize("to_the_side, blinks", [(20, False), (35, True)])
+def test_it_blinks_with_a_big_turn_of_the_gaze(to_the_side, blinks):
+    brain = make()  # blinks by itself at the start and then every five seconds
+    brain.step(1000, (0, 0), True)
+    brain.step(2000, (0, 0), True)
+    pose = brain.step(2020, (-to_the_side, 0), True)
+    assert brain.blinked is blinks and (pose["lid_left"] == tuning.LIMITS["lid_left"][0]) is blinks

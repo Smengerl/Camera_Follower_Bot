@@ -54,6 +54,7 @@ LID_OPENING = 42.6        # degrees the upper lids are open; more the linkage ca
 MIN_BLINK_WAIT_MS = 1000
 MAX_BLINK_WAIT_MS = 5000
 BLINK_TIME_MS = 200       # lids stay closed this long
+BLINK_SHIFT_DEG = 30      # a turn of the gaze this big comes with a blink
 
 
 def default(name):

@@ -75,6 +75,13 @@ def rising_face():
     return {"face_hidden_s": hidden / FPS, "final_error": rows[-1][1][1] - rows[-1][2][1]}
 
 
+def walking_face():
+    """Someone walking past at 20 degrees per second: how far behind is the gaze on average?"""
+    rows = play(lambda t: (90 - 30 + min(60.0, max(0.0, t - 2) * 20), 90), 5)
+    lags = [abs(r[1][0] - r[2][0]) for r in rows if r[0] >= 3]
+    return {"lag": sum(lags) / len(lags), "worst": max(lags)}
+
+
 def idle_look():
     """One look around to 30 degrees: how far the gaze falls back after first getting there."""
     gaze = [r[2][0] - 90 for r in play(lambda t: None, 6, randint=lambda low, high: high)]
@@ -87,7 +94,8 @@ def idle_look():
 
 def report():
     scenes = {"10 deg right": jump((100, 90)), "20 deg right": jump((110, 90)), "30 deg right": jump((120, 90)),
-              "15 deg up": jump((90, 105)), "face moving up": rising_face(), "looking around": idle_look()}
+              "15 deg up": jump((90, 105)), "face moving up": rising_face(), "walking past": walking_face(),
+              "looking around": idle_look()}
     lines = []
     for scene, numbers in scenes.items():
         shown = ", ".join(f"{name} {'never' if value is None else f'{value:.2f}'}" for name, value in numbers.items())
