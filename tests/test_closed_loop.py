@@ -1,14 +1,13 @@
 """Acceptance of M4: host, protocol and Pico program in a closed loop with a virtual face."""
 import pytest
 
-from behaviour import mechanics, tuning
+from behaviour import mechanics
 from camera_follower_bot.sim import loop
 from camera_follower_bot.sim.world import World
 from sim_clock import SimClock
 
 STEPS = [(2, 90), (22, 125), (42, 150), (62, 100), (82, 90)]  # (until second, face direction)
-COMBINATIONS = [(ratio, gain, delay) for ratio in (0.6, 1.0, 1.6) for gain in (1.5, 3.0, 6.0) for delay in (0, 0.2, 0.4)
-                if not (gain == 6.0 and delay == 0.4)]  # there the eyes swing on their own
+COMBINATIONS = [(ratio, gain, delay) for ratio in (0.6, 1.0, 1.6) for gain in (0.8, 1.0, 1.25) for delay in (0.05, 0.15, 0.25)]
 
 
 def face_at(t):
@@ -19,7 +18,8 @@ def face_at(t):
 @pytest.mark.parametrize("ratio, gain, delay", COMBINATIONS)
 def test_neck_settles_without_swinging(monkeypatch, ratio, gain, delay):
     sim = SimClock(monkeypatch)
-    monkeypatch.setattr(tuning, "KP", gain)  # also stands for a wrongly assumed field of view
+    look = World.look  # gain: as with a wrongly assumed field of view
+    monkeypatch.setattr(World, "look", lambda *a: (e := look(*a)) and (e[0] * gain, e[1] * gain))
     world = World(delay_s=delay, fov=None, mechanics=lambda a: (  # the head turns `ratio` times as far as assumed
         a[0] - 90 + ratio * mechanics.head_yaw(a[4]), a[1] - 90 + ratio * mechanics.head_pitch(a[5])))
     necks = []

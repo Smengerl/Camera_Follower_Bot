@@ -1,11 +1,32 @@
-"""Neck: after the eyes have been off centre for a while, the head takes over part of the gaze."""
+"""Neck: for a big turn of the gaze the head takes over part of it; small ones are left to the eyes.
+Up and down the eyes only have a little room, the head takes whatever is beyond."""
+from math import sqrt
+
 from . import mechanics, tuning
 
+SMALLEST_TURN = 2  # degrees; the head does not bother with less
 
-def _towards(angle, goal, step):
-    if abs(goal - angle) <= step:
-        return goal
-    return angle + step if goal > angle else angle - step
+
+def _head_part(angle, share):
+    """How much of the `angle` the eyes would have to turn the head takes: nothing up to DEADZONE_NECK,
+    `share` of it from NECK_FULL_SHARE_DEG on."""
+    ramp = (abs(angle) - tuning.DEADZONE_NECK) / max(1, tuning.NECK_FULL_SHARE_DEG - tuning.DEADZONE_NECK)
+    return angle * share * min(max(ramp, 0), 1)
+
+
+def _approach(angle, speed, goal, seconds):
+    """(angle, speed) after `seconds`: speed up and slow down gently, stop at the goal."""
+    gap = goal - angle
+    change = tuning.NECK_ACCEL_DEG_PER_S2 * seconds
+    # as fast as it may and can still stop in time
+    wanted = min(tuning.NECK_SPEED_DEG_PER_S,
+                 sqrt(change * change / 4 + 2 * tuning.NECK_ACCEL_DEG_PER_S2 * abs(gap)) - change / 2)
+    if gap < 0:
+        wanted = -wanted
+    speed += min(max(wanted - speed, -change), change)
+    if abs(speed * seconds) >= abs(gap) and speed * gap >= 0:
+        return goal, 0.0
+    return angle + speed * seconds, speed
 
 
 class Neck:
@@ -14,6 +35,7 @@ class Neck:
     def __init__(self, now_ms):
         self.yaw = self.pitch = 0.0
         self.goal_yaw = self.goal_pitch = 0.0
+        self._yaw_speed = self._pitch_speed = 0.0
         self._moved_ms = now_ms
         self._off_centre_since = None
 
@@ -29,11 +51,12 @@ class Neck:
         """The servos are here now, moved by someone else, and shall stay."""
         self.yaw, self.pitch = mechanics.head_yaw(hor), mechanics.head_pitch(ver)
         self.goal_yaw, self.goal_pitch = self.yaw, self.pitch
+        self._yaw_speed = self._pitch_speed = 0.0
         self._moved_ms = now_ms
         self.forget()
 
     def forget(self):
-        """Restart the delay: what the eyes did so far does not count."""
+        """Restart the delay."""
         self._off_centre_since = None
 
     def look(self, yaw, pitch):
@@ -41,31 +64,29 @@ class Neck:
         self.goal_yaw = mechanics.head_yaw(mechanics.neck_hor_servo(yaw))
         self.goal_pitch = mechanics.head_pitch(mechanics.neck_ver_servo(pitch))
 
-    def aim(self, eye_yaw, eye_pitch):
-        """Take over a share of the gaze direction, given the eyes' degrees."""
-        # the camera sits in the eyeball, so the face direction is head + eye, not the eye angle alone
-        self.look(tuning.NECK_HOR_SHARE * (self.yaw + eye_yaw), tuning.NECK_VER_SHARE * (self.pitch + eye_pitch))
-
-    def watch(self, now_ms, eye_yaw, eye_pitch):
-        """True if the eyes have been off centre long enough and a new goal was set."""
-        if abs(eye_yaw) < tuning.DEADZONE_NECK and abs(eye_pitch) < tuning.DEADZONE_NECK:
+    def watch(self, now_ms, turn_yaw, turn_pitch):
+        """`turn_*`: how far the gaze target is from where the head will point. True if that has been
+        much for a while and the head got a new goal."""
+        yaw = _head_part(turn_yaw, tuning.NECK_HOR_SHARE)
+        pitch = _head_part(turn_pitch, tuning.NECK_VER_SHARE)
+        beyond = abs(turn_pitch) - tuning.EYE_VER_COMFORT  # further up or down the lids would be in the way
+        if beyond > abs(pitch):
+            pitch = beyond if turn_pitch > 0 else -beyond
+        if abs(yaw) < SMALLEST_TURN and abs(pitch) < SMALLEST_TURN:
             self._off_centre_since = None
             return False
         if self._off_centre_since is None:
             self._off_centre_since = now_ms
         if now_ms - self._off_centre_since < tuning.NECK_DELAY_MS:
             return False
-        self.aim(eye_yaw, eye_pitch)
+        self.look(self.goal_yaw + yaw, self.goal_pitch + pitch)
         self._off_centre_since = None
         return True
 
     def move(self, now_ms):
-        """One step towards the goal at constant speed. False if no time has passed."""
-        elapsed = now_ms - self._moved_ms
+        """One step towards the goal."""
+        seconds = (now_ms - self._moved_ms) / 1000.0
         self._moved_ms = now_ms
-        if elapsed <= 0:
-            return False
-        step = tuning.NECK_SPEED_DEG_PER_S * elapsed / 1000.0
-        self.yaw = _towards(self.yaw, self.goal_yaw, step)
-        self.pitch = _towards(self.pitch, self.goal_pitch, step)
-        return True
+        if seconds > 0:
+            self.yaw, self._yaw_speed = _approach(self.yaw, self._yaw_speed, self.goal_yaw, seconds)
+            self.pitch, self._pitch_speed = _approach(self.pitch, self._pitch_speed, self.goal_pitch, seconds)

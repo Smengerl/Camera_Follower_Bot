@@ -5,16 +5,24 @@ from behaviour import eyes, lids, tuning
 from behaviour.blink import Blink
 
 
-@pytest.mark.parametrize("x_error, y_error, expected", [  # degrees left and up
-    (0, 0, (90, 90)),
-    (2.5, -2.5, (90, 90)),            # edge of the dead zone
-    (-12.5, 12.5, (93, 93)),          # proportional: three times the distance beyond the dead zone per second
-    (12.5, -12.5, (87, 87)),
-    (-999, 999, (140, 140)),          # limits
-    (999, -999, (40, 40)),
+@pytest.mark.parametrize("target, head, expected", [  # (yaw, pitch) in degrees
+    ((0, 0), (0, 0), (90, 90)),
+    ((10, 5), (0, 0), (99.1, 95.3)),  # the eyes turn about a tilted axis: a bit less than 10 sideways
+    ((10, 0), (10, 0), (90, 90)),     # the head looks there already
+    ((0, 0), (20, 0), (71.3, 91.2)),  # the head turned away: the eyes turn back
 ])
-def test_eyes(x_error, y_error, expected):
-    assert eyes.follow(90, 90, x_error, y_error, 0.1) == pytest.approx(expected)
+def test_eyes(target, head, expected):
+    assert eyes.follow(90, 90, target, *head, 1.0) == pytest.approx(expected, abs=0.1)
+
+
+def test_the_eyes_stop_at_their_limits():
+    assert eyes.follow(90, 90, (80, 0), 0, 0, 1.0)[0] == 140
+    assert eyes.follow(90, 90, (0, -80), 0, 0, 1.0)[1] == 40
+
+
+def test_the_eyes_are_not_faster_than_their_speed(monkeypatch):
+    monkeypatch.setattr(tuning, "EYE_SPEED_DEG_PER_S", 100)
+    assert eyes.follow(90, 90, (30, -30), 0, 0, 0.02) == pytest.approx((92, 88))
 
 
 def test_lids_follow_the_eye_height():

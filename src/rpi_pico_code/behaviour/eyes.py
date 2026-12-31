@@ -1,16 +1,14 @@
-"""Eyes: move towards the face at a speed proportional to its distance, not at all inside the dead zone."""
+"""Eyes: turn to the gaze target, whatever the head is doing (that keeps it in view while the head turns)."""
 from . import mechanics, tuning
 
 
-def _towards(angle, error, seconds):
-    if abs(error) <= tuning.DEADZONE_EYE:
-        return angle
-    beyond = error - tuning.DEADZONE_EYE if error > 0 else error + tuning.DEADZONE_EYE
-    return angle + tuning.KP * beyond * seconds
+def _towards(angle, goal, step):
+    return min(max(goal, angle - step), angle + step)
 
 
-def follow(hor, ver, x_error, y_error, seconds):
-    """New eye servo angles after `seconds`; the errors are the face's degrees left of and above the
-    middle of the picture."""
-    return (mechanics.eye_hor_servo(_towards(mechanics.eye_yaw(hor), -x_error, seconds)),
-            mechanics.eye_ver_servo(_towards(mechanics.eye_pitch(ver), y_error, seconds)))
+def follow(hor, ver, target, head_yaw, head_pitch, seconds):
+    """New eye servo angles after `seconds`; `target` is the (yaw, pitch) to look at."""
+    yaw, pitch = mechanics.eyes_for(target[0], target[1], head_yaw, head_pitch)
+    step = tuning.EYE_SPEED_DEG_PER_S * seconds
+    return (_towards(hor, mechanics.eye_hor_servo(yaw), step),
+            _towards(ver, mechanics.eye_ver_servo(pitch), step))

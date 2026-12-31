@@ -7,6 +7,7 @@ from .neck import Neck
 # the names are the ones of the status line, see protocol.py
 TRACKING, IDLE, FALLING_ASLEEP, SLEEP, WAKING = "tracking", "idle", "falling_asleep", "sleep", "waking"
 _ASLEEP = (FALLING_ASLEEP, SLEEP)
+_AROUND_MS = 150  # the delay of a picture is only known this well
 
 
 class Brain:
@@ -18,7 +19,8 @@ class Brain:
         self.blinked = False
         self.neck_aimed = False
         self._face_ms = 0
-        self._error = (0, 0)
+        self.target = (0.0, 0.0)  # (yaw, pitch) the robot wants to look at, degrees from straight ahead
+        self._gazes = []          # (ms, where it looked then), for pictures that arrive late
         self._step_ms = now_ms
         self._since_ms = 0
         self._from = self.pose
@@ -43,8 +45,8 @@ class Brain:
         self._had_computer = self._had_computer or connected
         return ended
 
-    def step(self, now_ms, target, connected):
-        """One cycle. `target` is the face's error (x, y) in degrees or None.
+    def step(self, now_ms, error, connected):
+        """One cycle. `error` is where a new picture shows the face, (left, up) in degrees from its middle, or None.
 
         Returns the pose to show, or None while asleep: then the servos are to be released.
         """
@@ -64,7 +66,7 @@ class Brain:
             return None
         if self.state in (FALLING_ASLEEP, WAKING):
             return self._transition(now_ms)
-        return self._awake(now_ms, target)
+        return self._awake(now_ms, error)
 
     def hold_still(self, connected):
         """A switch forbids movement (off, servo sweep): only notice the computer coming and going."""
@@ -77,8 +79,10 @@ class Brain:
         """Back from off or the servo sweep; `angles` is where the servos are, in tuning.SERVOS order."""
         self.pose = dict(zip(tuning.SERVOS, angles))
         self.neck.place(now_ms, self.pose["neck_hor"], self.pose["neck_ver"])
-        if after_sweep:  # it may have left everything anywhere: eyes jump back, the head returns at its speed
-            self.pose["eyes_hor"], self.pose["eyes_ver"] = tuning.default("eyes_hor"), tuning.default("eyes_ver")
+        self._gazes = []
+        self.target = self._gaze()
+        if after_sweep:  # it may have left everything anywhere: look ahead again, the head returns at its speed
+            self.target = (0.0, 0.0)
             self.neck.look(0, 0)
         if self._connected:
             self.state = IDLE
@@ -90,6 +94,7 @@ class Brain:
         self.state = state
         self._since_ms = now_ms
         self._from = dict(self.pose)
+        self._gazes = []
 
     def _transition(self, now_ms):
         falling = self.state == FALLING_ASLEEP
@@ -102,31 +107,59 @@ class Brain:
                 self.state = SLEEP
             else:
                 self.state = IDLE
+                self.target = self._gaze()
                 self.idle.restart(now_ms)  # a first look around right away
         return self.pose
 
-    def _awake(self, now_ms, target):
-        hor, ver = self.pose["eyes_hor"], self.pose["eyes_ver"]
-        if target:
+    def _gaze(self):
+        return mechanics.gaze(self.neck.yaw, self.neck.pitch,
+                              mechanics.eye_yaw(self.pose["eyes_hor"]), mechanics.eye_pitch(self.pose["eyes_ver"]))
+
+    def _seen(self, now_ms, error):
+        """A picture: the face is `error` away from where the robot looked when it was taken."""
+        taken = now_ms - tuning.CAMERA_DELAY_MS
+        then, age = self._gaze(), None
+        yaws, pitches = [], []
+        for ms, gaze in self._gazes:
+            if age is None or abs(ms - taken) < age:
+                then, age = gaze, abs(ms - taken)
+            if abs(ms - taken) <= _AROUND_MS:
+                yaws.append(gaze[0])
+                pitches.append(gaze[1])
+        # taken while the eyes jumped: blurred, and it cannot be told where they were
+        if yaws and max(max(yaws) - min(yaws), max(pitches) - min(pitches)) > tuning.BLUR_DEG:
+            return
+        yaw, pitch = self.target
+        if abs(error[0]) > tuning.DEADZONE_EYE:
+            yaw = then[0] - error[0]
+        if abs(error[1]) > tuning.DEADZONE_EYE:
+            pitch = then[1] + error[1]
+        self.target = (yaw, pitch)
+
+    def _awake(self, now_ms, error):
+        if error:
             self._face_ms = now_ms
-            self._error = target
             if self.state != TRACKING:
                 self.state = TRACKING
                 self.neck.forget()
+            self._seen(now_ms, error)
         elif self.state == TRACKING and now_ms - self._face_ms >= tuning.IDLE_AFTER_MS:
             self.state = IDLE
             self.idle.restart(now_ms)
+        if self.state == IDLE:
+            self.target = self.idle.step(now_ms) or self.target
 
-        if self.state == TRACKING:
-            if now_ms - self._face_ms < tuning.ERROR_VALID_MS:
-                hor, ver = eyes.follow(hor, ver, self._error[0], self._error[1], self._seconds)
-            self.neck_aimed = self.neck.watch(now_ms, mechanics.eye_yaw(hor), mechanics.eye_pitch(ver))
-        else:
-            hor, ver = self.idle.step(now_ms, self.neck, hor, ver)
+        self.neck_aimed = self.neck.watch(now_ms, self.target[0] - self.neck.goal_yaw,
+                                          self.target[1] - self.neck.goal_pitch)
         self.neck.move(now_ms)
+        hor, ver = eyes.follow(self.pose["eyes_hor"], self.pose["eyes_ver"], self.target,
+                               self.neck.yaw, self.neck.pitch, self._seconds)
 
         self.blinked = self.blink.update(now_ms)
         left, right = lids.closed() if self.blink.closed(now_ms) else lids.follow(ver)
         self.pose = {"eyes_hor": hor, "eyes_ver": ver, "lid_left": left, "lid_right": right,
                      "neck_hor": self.neck.hor, "neck_ver": self.neck.ver}
+        self._gazes.append((now_ms, self._gaze()))
+        while self._gazes[0][0] < now_ms - tuning.CAMERA_DELAY_MS - 2 * _AROUND_MS:
+            self._gazes.pop(0)
         return self.pose

@@ -100,7 +100,7 @@ Running the `scripts/run_camera.sh` script you can pass the following parameters
 - `--camera-fov` Horizontal field of view of the camera in degrees (default: 60, not measured). The computer turns pixels into degrees with it; if the eyes move too far, lower it, if they lag behind, raise it.
 - `--simulate [mouse|script|webcam]` Run against a simulated robot instead of the serial port. With `mouse` (default) or `script` no camera and no face model are needed: `./scripts/run_camera.sh --simulate`, then move the mouse in the window. The frame shows what the robot's camera covers, the space bar pulls and plugs the cable. With `webcam` the face found by your webcam is used.
 - `--view3d [ZIP]` Simulation with the robot in 3D in the browser, see below
-- `--sim-neck-ratio`, `--sim-delay` Simulation only: degrees of gaze per degree of neck servo instead of the measured mechanics, and camera delay in seconds (default 0)
+- `--sim-neck-ratio`, `--sim-delay` Simulation only: degrees of gaze per degree of neck servo instead of the measured mechanics, and camera delay in seconds (default 0.15, not measured)
 - `--rotate180` / `--no-rotate180` Rotate camera image by 180 degrees (default: enabled)
 - `--flip` / `--no-flip` Flip camera image horizontally (default: enabled)
 - `--log-level` Set logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL; default: INFO)
@@ -125,6 +125,7 @@ How close this is to the real robot:
 - Joint positions and linkages are measured from the print files (`sim/kinematics.py`). The eyes turn one degree per servo degree, the neck turns 28/38 and tilts about half a degree (the robot counts in degrees of view and converts with these in `behaviour/mechanics.py`); the right lid (as you see it) opens half as far as the left one while following, because of the formula in `behaviour/lids.py` (issue #16).
 - The face is not seen while a lid of the camera eye is in the way, so blinking and looking far up or down show.
 - Servo speeds and accelerations are estimates (`sim/servo.py`). Backlash and the head sagging under its weight are not simulated.
+- The robot assumes that the picture of a movement reaches it 0.15 s later (`CAMERA_DELAY_MS` in `tuning.py`), and the simulation uses the same. Neither is measured.
 - Assumed, not checked on a robot: `neck_ver` 90 is the pose of the print files (head leaning back 20 degrees), and `lid_left` is the lid you see on the left. The lower lids have no linkage in the files and are placed so that the eye closes.
 
 ## Logging
