@@ -141,7 +141,7 @@ def test_in_hold_a_lost_connection_stops_the_sweep_until_it_returns(bot):
 def test_in_hold_without_a_computer_the_sweep_runs_on(bot):
     bot.levels[MODE_PIN] = 0
     bot.run(330)  # longer than the time after which it would fall asleep
-    for pin, low, high in [(EYE_HOR, 40, 140), (EYE_VER, 40, 140), (LID_LEFT, 90, 170), (LID_RIGHT, 10, 90),
+    for pin, low, high in [(EYE_HOR, 40, 140), (EYE_VER, 75, 105), (LID_LEFT, 90, 170), (LID_RIGHT, 10, 90),
                            (NECK_HOR, 10, 170), (NECK_VER, 40, 140)]:
         assert {low, high} <= {angle for t, angle in bot.history(pin) if t > 310}, pin
 

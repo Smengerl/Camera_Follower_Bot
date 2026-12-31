@@ -5,8 +5,8 @@ import importlib
 def test_servos_stay_within_their_limits(bot):
     hw = importlib.import_module("hardware").Hardware()
     hw.write({"neck_hor": 500, "lid_right": -5, "eyes_ver": 0})
-    assert hw.angles() == (90, 40, 90, 10, 170, 90)
-    assert bot.angle(13) == 170 and bot.angle(14) == 10 and bot.angle(11) == 40
+    assert hw.angles() == (90, 75, 90, 10, 170, 90)
+    assert bot.angle(13) == 170 and bot.angle(14) == 10 and bot.angle(11) == 75
 
 
 def test_pulse_width(bot):

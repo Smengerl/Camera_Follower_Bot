@@ -8,11 +8,11 @@ from behaviour.neck import Neck
 
 @pytest.mark.parametrize("turn, hor, ver", [  # degrees: of the gaze -> of the head
     (10, 0, 0),           # small: the eyes alone
-    (15, 0, 0),
-    (22.5, 6.75, 7.5),    # half way; up and down never more than 15 left to the eyes
-    (30, 18, 15),         # big: the head takes its share
-    (35, 21, 20),
-    (-30, -18, -15),
+    (15, 0, 3),
+    (22.5, 6.75, 10.5),   # half way; up and down never more than 12 left to the eyes
+    (30, 18, 18),         # big: the head takes its share
+    (35, 21, 23),
+    (-30, -18, -18),
 ])
 def test_the_head_takes_part_of_big_turns_only(turn, hor, ver):
     for eye_yaw, eye_pitch, goal in ((turn, 0, (hor, 0)), (0, turn, (0, ver))):
