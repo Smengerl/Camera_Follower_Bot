@@ -6,7 +6,7 @@ SERVOS = ("eyes_hor", "eyes_ver", "lid_left", "lid_right", "neck_hor", "neck_ver
 # servo -> (closed/lowest, open/highest, default), degrees. The right lid is mounted mirrored.
 LIMITS = {
     "eyes_hor": (40, 140, 90),
-    "eyes_ver": (40, 140, 90),
+    "eyes_ver": (75, 105, 90),   # more and a lid is in front of the camera (#23)
     "lid_left": (90, 170, 90),
     "lid_right": (90, 10, 90),
     "neck_hor": (10, 170, 90),
@@ -38,20 +38,19 @@ SLEEP_NECK_VER = 65            # the head sinks to this angle before the servos 
 DEADZONE_EYE = 1.5        # degrees: no eye movement while the face is this close to the centre
 EYE_SPEED_DEG_PER_S = 300
 CAMERA_DELAY_MS = 150     # from a movement until the picture of it arrives here; not measured (issue #21)
-BLUR_DEG = 8              # a picture taken while the gaze moved further than this is ignored
 
 # neck
 DEADZONE_NECK = 15        # degrees the eyes would have to turn before the head helps at all
 NECK_FULL_SHARE_DEG = 30  # from this turn on the head takes its full share
 NECK_HOR_SHARE = 0.6      # part of a big turn the head takes over (gears and linkages: mechanics.py)
 NECK_VER_SHARE = 0.4      # people move the head less up and down than to the side
-EYE_VER_COMFORT = 15      # ... but takes everything the eyes would have to turn further than this
+EYE_VER_COMFORT = 12      # ... but takes everything the eyes would have to turn further than this
 NECK_DELAY_MS = 50        # the head starts this long after the eyes
 NECK_SPEED_DEG_PER_S = 45      # degrees of the head
 NECK_ACCEL_DEG_PER_S2 = 250    # how quickly it gets to that speed and stops again
 
 # lids and blinking
-LID_SYNC_OFFSET = -30     # degrees added to the lid position, see TODO in lids.py
+LID_OPENING = 42.6        # degrees the upper lids are open; more the linkage cannot do
 MIN_BLINK_WAIT_MS = 1000
 MAX_BLINK_WAIT_MS = 5000
 BLINK_TIME_MS = 200       # lids stay closed this long

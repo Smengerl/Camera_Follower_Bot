@@ -17,7 +17,7 @@ def test_eyes(target, head, expected):
 
 def test_the_eyes_stop_at_their_limits():
     assert eyes.follow(90, 90, (80, 0), 0, 0, 1.0)[0] == 140
-    assert eyes.follow(90, 90, (0, -80), 0, 0, 1.0)[1] == 40
+    assert eyes.follow(90, 90, (0, -80), 0, 0, 1.0)[1] == 75
 
 
 def test_the_eyes_are_not_faster_than_their_speed(monkeypatch):
@@ -26,8 +26,10 @@ def test_the_eyes_are_not_faster_than_their_speed(monkeypatch):
 
 
 def test_lids_follow_the_eye_height():
-    down, middle, up = lids.follow(40), lids.follow(90), lids.follow(140)
-    assert down == (170, 20) and middle == (170, 40) and up == (160, 60)  # asymmetric, see TODO in lids.py
+    down, middle, up = lids.follow(75), lids.follow(90), lids.follow(105)
+    assert down[0] < middle[0] == up[0]  # the upper lid comes down with the gaze, and is open otherwise
+    for left, right in (down, middle, up):
+        assert left - 90 == pytest.approx(90 - right)  # both alike (#16)
     assert lids.closed() == (90, 90)
 
 

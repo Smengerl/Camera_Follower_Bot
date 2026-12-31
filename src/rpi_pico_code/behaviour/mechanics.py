@@ -9,6 +9,8 @@ from . import tuning
 
 CAMERA_TILT = 20.0  # with all servos at 90 the camera looks this far up: the pose of the print files
 NECK_YAW_PER_DEG = 28 / 38  # gear; the eyes turn one degree per servo degree
+# degrees of servo travel from shut -> degrees the upper lid is open (linkage, the same for both)
+LID = ((0, 0.0), (10, 1.1), (20, 4.2), (30, 8.8), (40, 14.4), (50, 20.8), (60, 27.7), (70, 35.0), (80, 42.6))
 NECK_PITCH = ((40, -19.5), (60, -12.7), (80, -4.5), (90, 0.0), (100, 4.8), (120, 14.7), (140, 24.6))  # linkage
 
 
@@ -51,6 +53,18 @@ def neck_hor_servo(angle):
 
 def neck_ver_servo(angle):
     return tuning.clamp("neck_ver", _between(angle, tuple((deg, servo) for servo, deg in NECK_PITCH)))
+
+
+def _lid_travel(opening):
+    return _between(opening, tuple((open_, travel) for travel, open_ in LID))
+
+
+def lid_left_servo(opening):
+    return tuning.clamp("lid_left", 90 + _lid_travel(opening))
+
+
+def lid_right_servo(opening):
+    return tuning.clamp("lid_right", 90 - _lid_travel(opening))  # mounted mirrored
 
 
 def gaze(head_yaw, head_pitch, eye_yaw, eye_pitch):

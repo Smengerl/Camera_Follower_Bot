@@ -39,8 +39,8 @@ def test_looking_around_the_eyes_go_first_and_keep_the_gaze_while_the_head_turns
     poses = [dict(brain.step(now, None, False)) for now in range(0, 5000, 100)]
     assert poses[30]["eyes_hor"] > 110 and poses[30]["neck_hor"] == 90  # eyes first
     # the head takes 18 of the 30 degrees, for which its servo has to turn further
-    assert poses[-1]["neck_hor"] == pytest.approx(90 + 18 * 38 / 28) and poses[-1]["neck_ver"] == 90
-    for pose in poses[30:]:
+    assert poses[-1]["neck_hor"] == pytest.approx(90 + 18 * 38 / 28) and poses[-1]["neck_ver"] > 90  # 3 degrees up
+    for pose in poses[32:]:  # until the head has started to help, the eyes are at their upper limit
         assert gaze_of(pose) == pytest.approx((30, 15), abs=0.5)
 
 

@@ -116,24 +116,18 @@ class Brain:
                               mechanics.eye_yaw(self.pose["eyes_hor"]), mechanics.eye_pitch(self.pose["eyes_ver"]))
 
     def _seen(self, now_ms, error):
-        """A picture: the face is `error` away from where the robot looked when it was taken."""
+        """A picture: the face is `error` away from where the robot looked when it was taken.
+
+        When exactly that was is not known, so the face is somewhere in a range; the target moves only
+        as far as needed to be in it. That way a movement is never counted twice."""
         taken = now_ms - tuning.CAMERA_DELAY_MS
-        then, age = self._gaze(), None
-        yaws, pitches = [], []
-        for ms, gaze in self._gazes:
-            if age is None or abs(ms - taken) < age:
-                then, age = gaze, abs(ms - taken)
-            if abs(ms - taken) <= _AROUND_MS:
-                yaws.append(gaze[0])
-                pitches.append(gaze[1])
-        # taken while the eyes jumped: blurred, and it cannot be told where they were
-        if yaws and max(max(yaws) - min(yaws), max(pitches) - min(pitches)) > tuning.BLUR_DEG:
-            return
+        gazes = [gaze for ms, gaze in self._gazes if abs(ms - taken) <= _AROUND_MS] or [self._gaze()]
+        yaws, pitches = [yaw for yaw, _ in gazes], [pitch for _, pitch in gazes]
         yaw, pitch = self.target
         if abs(error[0]) > tuning.DEADZONE_EYE:
-            yaw = then[0] - error[0]
+            yaw = min(max(yaw, min(yaws) - error[0]), max(yaws) - error[0])
         if abs(error[1]) > tuning.DEADZONE_EYE:
-            pitch = then[1] + error[1]
+            pitch = min(max(pitch, min(pitches) + error[1]), max(pitches) + error[1])
         self.target = (yaw, pitch)
 
     def _awake(self, now_ms, error):

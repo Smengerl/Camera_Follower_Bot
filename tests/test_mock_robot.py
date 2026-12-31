@@ -29,7 +29,7 @@ def test_robot_catches_up_on_the_cycles_that_are_due(monkeypatch):
 def test_output_does_not_arrive_before_its_time(monkeypatch):
     sim = SimClock(monkeypatch)
     assert status_after(sim, 0.05)[1][2:4] == (90, 90)   # lids closed: the blink is visible
-    assert status_after(sim, 0.25)[1][2:4] == (170, 40)  # and open again
+    assert status_after(sim, 0.25)[1][2:4] == (170, 10)  # and open again
 
 
 def test_eyes_move_and_logs_arrive(monkeypatch):

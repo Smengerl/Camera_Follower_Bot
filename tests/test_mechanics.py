@@ -1,7 +1,7 @@
 """The one place that turns degrees of view into servo angles, checked against the measured linkages."""
 import pytest
 
-from behaviour import mechanics, tuning
+from behaviour import lids, mechanics, tuning
 from camera_follower_bot.sim import kinematics as k
 
 
@@ -24,5 +24,21 @@ def test_degrees_and_servo_angles_match_the_linkages(servo, name, joint, to_degr
 
 
 def test_more_than_the_servo_can_do_stops_at_its_limit():
-    assert mechanics.eye_hor_servo(90) == 140 and mechanics.eye_ver_servo(-90) == 40
+    assert mechanics.eye_hor_servo(90) == 140 and mechanics.eye_ver_servo(-90) == 75
     assert mechanics.neck_hor_servo(-90) == 10 and mechanics.neck_ver_servo(90) == 140
+
+
+@pytest.mark.parametrize("opening", [0, 5, 15, 27.5, 35, 42])
+def test_both_lids_open_as_far_as_asked(opening):
+    j = joints(lid_left=mechanics.lid_left_servo(opening), lid_right=mechanics.lid_right_servo(opening))
+    assert j["lid_left"] == pytest.approx(opening, abs=1.0) and j["lid_right"] == pytest.approx(opening, abs=1.0)
+
+
+@pytest.mark.parametrize("eyes_hor", [40, 90, 140])
+def test_no_reachable_eye_angle_puts_a_lid_in_front_of_the_camera(eyes_hor):
+    low, high = tuning.LIMITS["eyes_ver"][0], tuning.LIMITS["eyes_ver"][1]
+    for eyes_ver in range(low, high + 1):
+        left, right = lids.follow(eyes_ver)
+        angles = (eyes_hor, eyes_ver, left, right, 90, 90)
+        for up in (-5, 0, 5):  # around the middle of the picture
+            assert k.camera_sees(angles, up), (eyes_ver, up)
