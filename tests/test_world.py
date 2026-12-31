@@ -33,3 +33,9 @@ def test_camera_delay():
 
 def test_direction_of_a_face_seen_by_a_fixed_webcam():
     assert World(px_per_degree=10).direction(-100, 50) == (100, 95)
+
+
+def test_a_face_behind_the_lid_is_not_seen():
+    world = World(mechanics=lambda angles: (0, 0), sees=lambda angles, up: up < 10)
+    assert world.look(0, (90, 95), (90,) * 6) == (0, 50)
+    assert world.look(1, (90, 105), (90,) * 6) is None

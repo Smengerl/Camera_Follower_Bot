@@ -154,7 +154,7 @@ def main(argv=None):
         from camera_follower_bot.sim import kinematics, loop
         from camera_follower_bot.sim.world import World
         if args.sim_neck_ratio is None:
-            world = World(delay_s=args.sim_delay, mechanics=kinematics.gaze)
+            world = World(delay_s=args.sim_delay, mechanics=kinematics.gaze, sees=kinematics.camera_sees)
         else:
             world = World(neck_ratio=args.sim_neck_ratio, delay_s=args.sim_delay)
         if args.view3d:
