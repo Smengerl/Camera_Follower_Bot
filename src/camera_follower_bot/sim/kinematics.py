@@ -37,16 +37,17 @@ PINION_TEETH, RING_TEETH = 28, 38      # neck turns by a gear, the ring is part 
 NECK_AXIS = (0.0, 60.0, 0.0)           # vertical
 EYE_R, EYE_L = (-37.5, 16.88, 21.15), (37.5, 16.88, 21.15)  # eyeball centres, camera in the -x one
 
-# Planar four-bar linkages in the (y, z) plane: servo shaft, crank pin, pin on the driven part, its hinge
-EYES_VER = ((59.45, 5.65), (64.90, 22.26), (22.28, 36.12), (16.88, 21.15))
-LID = ((60.82, 9.41), (64.87, 21.93), (25.04, 35.70), (16.88, 21.15))
-NECK_VER = ((41.23, -60.10), (24.47, -60.10), (34.50, -20.59), (68.41, -37.29))
-EYE_CRANK = 14.33    # mm, arm of each eyeball to the tie rod
-EYE_HORN = 15.29     # mm, arm of the servo to the tie rod
-EYE_PIN = (0.0, 15.79, 1.57)  # tie rod pin, seen from the eyeball centre
+# Planar four-bar linkages in the (y, z) plane: servo shaft, crank pin, pin on the driven part, its hinge.
+# The pins are fitted to the ball joints: their surface normals all pass through the centre.
+EYES_VER = ((59.45, 5.65), (65.28, 21.68), (22.69, 37.12), (16.88, 21.15))  # a parallelogram
+LID = ((60.82, 9.41), (65.28, 21.68), (25.17, 36.26), (16.88, 21.15))
+NECK_VER = ((41.23, -60.10), (23.17, -60.10), (34.50, -20.59), (68.41, -37.29))
+EYE_CRANK = 15.0     # mm, arm of each eyeball to the tie rod
+EYE_HORN = 15.0      # mm, arm of the servo to the tie rod
+EYE_PIN = (0.0, 16.45, 1.34)  # tie rod pin, seen from the eyeball centre
 # The lower lids have no linkage. In the files they sit too low to meet the closed upper lid; where they
 # are really mounted is not in the files, so they are placed where the eye closes.
-LOWER_LID_RAISE = 17.8   # degrees
+LOWER_LID_RAISE = 18.0   # degrees
 
 # (part, centre of the body within the file or None for the whole file, group)
 PARTS = [

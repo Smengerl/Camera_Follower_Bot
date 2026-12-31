@@ -28,22 +28,33 @@ def test_a_larger_angle_looks_right_or_up(servo, joint):
     assert values == sorted(values) and values[0] < -5 < 5 < values[-1]
 
 
-def test_gear_and_linkage_ratios():
+# The numbers below come from the print files, fitted to the ball joints (not from kinematics.py).
+
+@pytest.mark.parametrize("angle", [40, 65, 90, 115, 140])
+def test_the_eyes_turn_one_degree_per_servo_degree(angle):
+    """Both eye linkages are parallelograms."""
+    assert k.joints(angles(eyes_hor=angle))["eye_yaw"] == pytest.approx(angle - 90, abs=0.1)
+    assert k.joints(angles(eyes_ver=angle))["eye_pitch"] == pytest.approx(angle - 90, abs=0.5)
+
+
+@pytest.mark.parametrize("angle, pitch", [(40, -19.5), (60, -12.7), (80, -4.5), (100, 4.8), (120, 14.7), (140, 24.6)])
+def test_neck_tilt_is_not_linear(angle, pitch):
+    assert k.joints(angles(neck_ver=angle))["neck_pitch"] == pytest.approx(pitch, abs=0.2)
+
+
+def test_neck_turns_by_a_gear():
     assert k.joints(angles(neck_hor=128))["neck_yaw"] == pytest.approx(28)  # 28 teeth drive 38
-    assert k.joints(angles(neck_ver=100))["neck_pitch"] == pytest.approx(4.4, abs=0.2)
-    assert k.joints(angles(eyes_ver=100))["eye_pitch"] == pytest.approx(11, abs=0.3)
-    assert k.joints(angles(eyes_hor=100))["eye_yaw"] == pytest.approx(10.7, abs=0.2)
 
 
 def test_lids_open_from_shut_in_opposite_servo_directions():
     assert k.joints(angles(lid_left=170, lid_right=10)) == pytest.approx(
-        {**k.joints(angles()), "lid_left": 44.3, "lid_right": 44.3}, abs=0.5)
-    # the limit in tuning.py stops the right one half way (issue #16)
-    assert k.joints(angles(lid_right=40))["lid_right"] == pytest.approx(21.5, abs=0.5)
+        {**k.joints(angles()), "lid_left": 42.6, "lid_right": 42.6}, abs=0.5)
+    # lids.follow() sends it only to 40, half way (issue #16)
+    assert k.joints(angles(lid_right=40))["lid_right"] == pytest.approx(20.8, abs=0.5)
 
 
 @pytest.mark.parametrize("linkage, horns", [(k.NECK_VER, range(-50, 51)), (k.EYES_VER, range(-50, 51)),
-                                            (k.LID, range(-3, 78))])
+                                            (k.LID, range(0, 80))])
 def test_linkages_stay_closed_over_the_servo_range(linkage, horns):
     _, a0, b0, hinge = linkage
     for horn in horns:

@@ -121,7 +121,7 @@ The browser opens, and the usual simulation window stays: move the mouse there t
 The sliders change the values of `tuning.py` in the running simulation. "save to tuning.py" writes them into the file; upload it to the robot to use them there.
 
 How close this is to the real robot:
-- Joint positions and linkages are measured from the print files (`sim/kinematics.py`). The neck turns 28/38 of its servo, the right lid (as you see it) opens half as far as the left one with the limits in `tuning.py`.
+- Joint positions and linkages are measured from the print files (`sim/kinematics.py`). The eyes turn one degree per servo degree, the neck turns 28/38 and tilts about half a degree; the right lid (as you see it) opens half as far as the left one while following, because of the formula in `behaviour/lids.py` (issue #16).
 - Servo speeds and accelerations are estimates (`sim/servo.py`). Backlash and the head sagging under its weight are not simulated.
 - Assumed, not checked on a robot: `neck_ver` 90 is the pose of the print files (head leaning back 20 degrees), and `lid_left` is the lid you see on the left. The lower lids have no linkage in the files and are placed so that the eye closes.
 
