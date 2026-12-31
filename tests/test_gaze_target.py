@@ -52,3 +52,18 @@ def test_gaze_and_eyes_are_each_other_reversed_and_match_the_simulation(head_yaw
     angles = (90 + eye_yaw, 90 + eye_pitch, 170, 40,
               mechanics.neck_hor_servo(head_yaw), mechanics.neck_ver_servo(head_pitch))
     assert (yaw, pitch) == pytest.approx(kinematics.gaze(angles), abs=1.0)
+
+
+def test_a_slowly_moving_face_is_followed_in_small_steps():
+    brain = Brain(0, lambda low, high: high)
+    gazes, lags = [(0, (0.0, 0.0))], []
+    face = lambda ms: 5 * max(0, ms - 1000) / 1000  # 5 degrees per second
+    for now in range(20, 5001, 20):
+        error = None
+        if now % 40 == 0:
+            yaw = [gaze for ms, gaze in gazes if ms <= max(0, now - 150)][-1][0]
+            error = (yaw - face(max(0, now - 150)), 0)
+        gazes.append((now, gaze_of(brain.step(now, error, True))))
+        lags.append(face(now) - gazes[-1][1][0])
+    assert max(abs(b[1][0] - a[1][0]) for a, b in zip(gazes, gazes[1:])) <= 3  # no jerks
+    assert max(lags) <= 4

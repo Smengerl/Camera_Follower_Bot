@@ -131,6 +131,7 @@ class Brain:
         self.target = (yaw, pitch)
 
     def _awake(self, now_ms, error):
+        before = self.target
         if error:
             self._face_ms = now_ms
             if self.state != TRACKING:
@@ -150,6 +151,10 @@ class Brain:
                                self.neck.yaw, self.neck.pitch, self._seconds)
 
         self.blinked = self.blink.update(now_ms)
+        turn = max(abs(self.target[0] - before[0]), abs(self.target[1] - before[1]))
+        if turn >= tuning.BLINK_SHIFT_DEG and not self.blink.closed(now_ms):  # as people do with big ones
+            self.blink.start(now_ms)
+            self.blinked = True
         left, right = lids.closed() if self.blink.closed(now_ms) else lids.follow(ver)
         self.pose = {"eyes_hor": hor, "eyes_ver": ver, "lid_left": left, "lid_right": right,
                      "neck_hor": self.neck.hor, "neck_ver": self.neck.ver}
