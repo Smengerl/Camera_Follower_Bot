@@ -25,6 +25,8 @@ class App:
         self._relaxed = False
         self._switched = None  # protocol.HOLD or protocol.OFF while a switch holds the behaviour
         self._state = None
+        self._reported_ms = None
+        self._blink_led_ms = 0
 
     def now(self):
         """Milliseconds since the start. Unlike the tick counter it does not wrap around."""
@@ -45,7 +47,7 @@ class App:
         else:
             state = self._behave(started, target, connected)
 
-        self._report(state)
+        self._report(started, state)
         if self._goodbye and self._relaxed:
             # Bare line without log prefix, sent only after the servos are off:
             # SerialManager.send_relax_command() waits for exactly this.
@@ -56,7 +58,8 @@ class App:
         rest_s = pause_s - (self.now() - started) / 1000.0
         if rest_s > 0:
             self.clock.sleep(rest_s)
-        if enabled or hold:
+        if (enabled or hold) and started - self._blink_led_ms >= tuning.STATUS_INTERVAL_MS:
+            self._blink_led_ms = started
             self.hw.led_toggle()
 
     def _listen(self, now_ms):
@@ -83,7 +86,7 @@ class App:
             self.brain.resume(now_ms, self.hw.angles(), after_sweep=self._switched == protocol.HOLD)
             self._switched = None
         if target:
-            logger.info(f"Move eyes: x-error: {-target[0]} / y-error: {target[1]}")
+            logger.debug(f"Move eyes: x-error: {-target[0]} / y-error: {target[1]}")
         pose = self.brain.step(now_ms, target, connected)
         if pose is None:
             self._relax()
@@ -117,11 +120,14 @@ class App:
             self.hw.relax()
             self._relaxed = True
 
-    def _report(self, state):
-        if state != self._state:
+    def _report(self, now_ms, state):
+        changed = state != self._state
+        if changed:
             logger.info(f"State: {state}")
             self._state = state
-        self.link.send(protocol.encode_status(state, self.hw.angles()))
+        if changed or self._goodbye or now_ms - self._reported_ms >= tuning.STATUS_INTERVAL_MS:
+            self._reported_ms = now_ms
+            self.link.send(protocol.encode_status(state, self.hw.angles()))
 
     def stop(self):
         """De-energize the servos, then tell the host. For the end of the program."""

@@ -55,7 +55,7 @@ def test_app_loads_without_machine(monkeypatch):
 def follow_to_the_side(brain, x_error=-1026, y_error=0, until=4000):
     """A face far off centre, long enough for the head to follow."""
     for now in range(0, until, 100):
-        brain.step(now, (x_error if now == 0 else 0, y_error if now == 0 else 0), True)
+        brain.step(now, (x_error if now == 100 else 0, y_error if now == 100 else 0), True)
     return brain
 
 
@@ -82,8 +82,8 @@ def test_falling_asleep_never_lifts_the_head():
 
 def test_the_neck_delay_starts_anew_when_a_face_reappears():
     brain = make()
-    brain.step(0, (-1026, 0), True)  # eyes far off centre, but not for long
-    for now in range(100, 600, 100):
+    brain.step(100, (-1026, 0), True)  # eyes far off centre, but not for long
+    for now in range(200, 600, 100):
         brain.step(now, (0, 0), True)
     for now in range(600, 4000, 100):  # face gone, then tracking ends
         brain.step(now, None, True)

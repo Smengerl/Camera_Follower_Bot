@@ -18,6 +18,7 @@ from camera_follower_bot.sim import kinematics, loop  # noqa: E402
 from camera_follower_bot.sim.world import World  # noqa: E402
 
 DELAY_S, FPS = 0.15, 30
+SETTLED_DEG = 3.0  # the eyes rest anywhere within their dead zone of 2.5 degrees
 
 
 @contextlib.contextmanager
@@ -55,7 +56,7 @@ def jump(face, start=3.0, seconds=9.0):
     axis = 0 if face[0] != 90 else 1
     size = face[axis] - 90
     errors = [(r[0] - start, (face[axis] - r[2][axis]) * (1 if size > 0 else -1)) for r in rows]
-    settled = next((t for i, (t, _) in enumerate(errors) if all(abs(e) <= 2 for _, e in errors[i:])), None)
+    settled = next((t for i, (t, _) in enumerate(errors) if all(abs(e) <= SETTLED_DEG for _, e in errors[i:])), None)
     servo = 4 + axis
     head_start = next((r[0] - start for r in rows if abs(r[3][servo] - rows[0][3][servo]) > 0.5), None)
     arrived = next((i for i, (_, e) in enumerate(errors) if e <= 4), None)

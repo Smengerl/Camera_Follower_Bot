@@ -18,6 +18,8 @@ class Brain:
         self.blinked = False
         self.neck_aimed = False
         self._face_ms = 0
+        self._error = (0, 0)
+        self._step_ms = now_ms
         self._since_ms = 0
         self._from = self.pose
         self._start(now_ms)
@@ -47,6 +49,9 @@ class Brain:
         Returns the pose to show, or None while asleep: then the servos are to be released.
         """
         self.blinked = self.neck_aimed = False
+        # after a pause (switched off, servo sweep) do not make up for the whole time at once
+        self._seconds = min(now_ms - self._step_ms, 100) / 1000.0
+        self._step_ms = now_ms
         ended = self._connection_ended(connected)
         asleep = self.state in _ASLEEP
         nobody = not self._had_computer and now_ms - self._started_ms >= tuning.SLEEP_AFTER_START_MS
@@ -104,15 +109,17 @@ class Brain:
         hor, ver = self.pose["eyes_hor"], self.pose["eyes_ver"]
         if target:
             self._face_ms = now_ms
+            self._error = target
             if self.state != TRACKING:
                 self.state = TRACKING
                 self.neck.forget()
-            hor, ver = eyes.follow(hor, ver, *target)
         elif self.state == TRACKING and now_ms - self._face_ms >= tuning.IDLE_AFTER_MS:
             self.state = IDLE
             self.idle.restart(now_ms)
 
         if self.state == TRACKING:
+            if now_ms - self._face_ms < tuning.ERROR_VALID_MS:
+                hor, ver = eyes.follow(hor, ver, self._error[0], self._error[1], self._seconds)
             self.neck_aimed = self.neck.watch(now_ms, hor, ver)
         else:
             hor, ver = self.idle.step(now_ms, self.neck, hor, ver)

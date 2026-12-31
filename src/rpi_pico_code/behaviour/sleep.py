@@ -3,7 +3,7 @@ from . import lids, tuning
 
 
 def _blend(start, end, progress):
-    return int(round(start + (end - start) * progress))
+    return start + (end - start) * progress
 
 
 def _move(start, goals, progress):

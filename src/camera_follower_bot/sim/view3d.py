@@ -22,7 +22,7 @@ PAGE = Path(__file__).with_name("view3d.html")
 # name -> (lowest, highest) of the sliders
 SLIDERS = {
     "NECK_DELAY_MS": (0, 4000), "NECK_SPEED_DEG_PER_S": (5, 300), "NECK_HOR_SHARE": (0.0, 1.5),
-    "NECK_VER_SHARE": (0.0, 1.5), "DEADZONE_NECK": (0, 45), "DEADZONE_EYE": (0, 100), "KP": (0.005, 0.1),
+    "NECK_VER_SHARE": (0.0, 1.5), "DEADZONE_NECK": (0, 45), "DEADZONE_EYE": (0, 100), "KP": (0.05, 1.0),
     "LID_SYNC_OFFSET": (-60, 30), "MIN_BLINK_WAIT_MS": (200, 10000), "MAX_BLINK_WAIT_MS": (200, 15000),
     "BLINK_TIME_MS": (50, 800), "IDLE_AFTER_MS": (500, 10000), "IDLE_GAZE_MIN_MS": (200, 10000),
     "IDLE_GAZE_MAX_MS": (200, 15000), "IDLE_GAZE_HOR": (0, 60), "IDLE_GAZE_VER": (0, 40),

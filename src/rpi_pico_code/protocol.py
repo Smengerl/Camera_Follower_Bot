@@ -39,7 +39,7 @@ def decode_line(line):
 
 def encode_status(state, angles):
     """`angles`: eyes hor, eyes ver, lid left, lid right, neck hor, neck ver (commanded degrees)."""
-    return STATUS_PREFIX + state + "," + ",".join([str(int(angle)) for angle in angles])
+    return STATUS_PREFIX + state + "," + ",".join([str(int(round(angle))) for angle in angles])
 
 
 def decode_status(line):

@@ -7,15 +7,14 @@ from behaviour.blink import Blink
 
 @pytest.mark.parametrize("x_error, y_error, expected", [
     (0, 0, (90, 90)),
-    (25, -25, (90, 90)),        # edge of the dead zone
-    (-30, 30, (91, 91)),        # just beyond it: at least one degree
-    (30, -30, (89, 89)),
-    (-1026, 0, (120, 90)),      # proportional: 0.03 degrees per pixel beyond the dead zone
-    (-9999, 9999, (140, 140)),  # limits
+    (25, -25, (90, 90)),          # edge of the dead zone
+    (-125, 125, (93, 93)),        # proportional: 0.3 degrees per second and pixel beyond the dead zone
+    (125, -125, (87, 87)),
+    (-9999, 9999, (140, 140)),    # limits
     (9999, -9999, (40, 40)),
 ])
 def test_eyes(x_error, y_error, expected):
-    assert eyes.follow(90, 90, x_error, y_error) == expected
+    assert eyes.follow(90, 90, x_error, y_error, 0.1) == pytest.approx(expected)
 
 
 def test_lids_follow_the_eye_height():
