@@ -174,10 +174,33 @@ def joints(angles):
     }
 
 
+CAD_TILT = 20.0  # degrees the eyes look above level with all servos at 90
+
+
 def gaze(angles):
-    """(horizontal, vertical) degrees of where the camera looks, 0 = as with all servos at 90."""
+    """(azimuth, elevation) in degrees of where the camera looks, 0 = as with all servos at 90."""
     j = joints(angles)
-    return j["neck_yaw"] + j["eye_yaw"], j["neck_pitch"] + j["eye_pitch"]
+    turns = (rotation((0, 0, 0), (0.0, 0.0, 1.0), j["neck_yaw"]),
+             rotation((0, 0, 0), X, -j["neck_pitch"] - j["eye_pitch"]),
+             rotation((0, 0, 0), UP, j["eye_yaw"]))
+    x, y, z = apply(mul(mul(turns[0], turns[1]), turns[2]), (0.0, -0.940, 0.342))
+    return (math.degrees(math.atan2(x, -y)),
+            math.degrees(math.asin(z / math.sqrt(x * x + y * y + z * z))) - CAD_TILT)
+
+
+# The lid edges seen from the lens, in degrees above the gaze of the eyes' resting position: the upper
+# one moves with the lid and stands here when it is as open as in the files, the lower one is fixed.
+UPPER_EDGE_AS_IN_FILES, LOWER_EDGE = 20.0, -22.0
+
+
+def camera_sees(angles, up):
+    """Whether something `up` degrees above the middle of the picture is between the camera's lids.
+
+    The camera is in the -x eye, under lid_left. shortcut: only the lids, the face shell starts to
+    cover just beyond the servo limits."""
+    j = joints(angles)
+    upper = UPPER_EDGE_AS_IN_FILES + j["lid_left"] - _LID_DOWN
+    return LOWER_EDGE - j["eye_pitch"] < up < upper - j["eye_pitch"]
 
 
 def pose(angles):

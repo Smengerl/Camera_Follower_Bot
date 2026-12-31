@@ -7,11 +7,14 @@ from collections import deque
 
 
 class World:
-    def __init__(self, px_per_degree=10, neck_ratio=1.0, delay_s=0.0, width=640, height=480, mechanics=None):
+    def __init__(self, px_per_degree=10, neck_ratio=1.0, delay_s=0.0, width=640, height=480, mechanics=None,
+                 sees=None):
         """`neck_ratio`: degrees of gaze per degree of neck servo. `delay_s`: how far the camera
         picture lags. `width`/`height`: picture size, width=None sees everything. `mechanics`: the
-        real gaze for six servo angles (kinematics.gaze), then every servo has its own ratio."""
+        real gaze for six servo angles (kinematics.gaze), then every servo has its own ratio. `sees`:
+        whether the camera's lids leave a point free (kinematics.camera_sees)."""
         self.mechanics = mechanics
+        self.sees = sees
         self.px_per_degree = px_per_degree
         self.neck_ratio = neck_ratio
         self.delay_s = delay_s
@@ -39,7 +42,8 @@ class World:
             gaze_hor, gaze_ver = self.gaze(angles)
             x = int((gaze_hor - face[0]) * self.px_per_degree)  # positive: face left of the centre
             y = int((face[1] - gaze_ver) * self.px_per_degree)  # positive: face above the centre
-            if self.width is None or (abs(x) <= self.width / 2 and abs(y) <= self.height / 2):
+            if ((self.width is None or (abs(x) <= self.width / 2 and abs(y) <= self.height / 2))
+                    and (self.sees is None or self.sees(angles, face[1] - gaze_ver))):
                 error = (x, y)
         self._seen.append((now_s, error))
         shown = now_s - self.delay_s + 1e-9

@@ -78,3 +78,26 @@ def test_the_pins_of_the_moving_parts_meet():
 def test_every_part_has_a_group_that_moves():
     assert {group for _, _, group in k.PARTS} <= set(k.pose(angles()))
     assert set(k.SHAFTS) == set(k.CASES) == set(k.SERVO_NAMES)
+
+
+def test_gaze_follows_the_tilted_eye_axis():
+    """The eyes turn about an axis leaning back 20 degrees, so a sideways look also sinks a little."""
+    yaw = math.degrees(math.atan2(math.sin(math.radians(30)), math.cos(math.radians(30)) * math.cos(math.radians(20))))
+    pitch = math.degrees(math.asin(math.cos(math.radians(30)) * math.sin(math.radians(20)))) - 20
+    assert k.gaze(angles(eyes_hor=120)) == pytest.approx((yaw, pitch), abs=0.05)
+    assert k.gaze(angles(neck_hor=128)) == pytest.approx((28, 0), abs=0.05)  # the neck axis is vertical
+    assert k.gaze(angles(eyes_ver=100, neck_ver=100)) == pytest.approx((0, 14.8), abs=0.3)
+
+
+@pytest.mark.parametrize("eyes_ver, up, seen", [
+    (90, 0, True), (90, 25, False), (90, -25, False),   # lids above and below the picture centre
+    (108, 0, True), (113, 0, False),                     # looking up: the upper lid comes down over the lens
+    (70, 0, True), (65, 0, False),                       # looking down: the lower lid
+])
+def test_the_lids_hide_parts_of_the_picture_from_the_camera(eyes_ver, up, seen):
+    assert k.camera_sees(angles(eyes_ver=eyes_ver, lid_left=170), up) is seen
+
+
+def test_a_closed_lid_blinds_the_camera():
+    assert not k.camera_sees(angles(lid_left=90), 0)
+    assert k.camera_sees(angles(lid_left=170, lid_right=90), 0)  # the other lid does not matter
