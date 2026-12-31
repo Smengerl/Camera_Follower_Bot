@@ -13,7 +13,8 @@ LIMITS = {
     "neck_ver": (40, 140, 90),
 }
 
-CYCLE_TIME_S = 0.1        # one pass of the loop takes at least this long
+CYCLE_TIME_S = 0.02       # one pass of the loop takes at least this long: one servo PWM frame
+STATUS_INTERVAL_MS = 100  # the status line goes out this often, and at once when the state changes
 DISABLE_SLEEP_S = 0.5     # pause per pass while switched off
 SWEEP_DELAY_MS = 1000     # pause between the positions of the servo sweep
 
@@ -35,10 +36,11 @@ SLEEP_NECK_VER = 65            # the head sinks to this angle before the servos 
 
 # eyes
 DEADZONE_EYE = 25         # px: no eye movement while the face is this close to the centre
-KP = 0.03                 # degrees per cycle and px beyond the dead zone
+KP = 0.3                  # degrees per second and px beyond the dead zone
+ERROR_VALID_MS = 100      # the eyes keep moving on the last picture's error at most this long
 
 # neck
-DEADZONE_NECK = 20        # degrees the eyes must be off centre before the head follows
+DEADZONE_NECK = 15        # degrees the eyes must be off centre before the head follows
 NECK_DELAY_MS = 1200      # ... and for how long
 NECK_HOR_SHARE = 0.6      # part of the gaze direction the head takes over; the eyes cover the rest
 NECK_VER_SHARE = 0.6

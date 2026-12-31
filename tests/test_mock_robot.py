@@ -23,7 +23,7 @@ def test_robot_catches_up_on_the_cycles_that_are_due(monkeypatch):
     tick = robot.app.tick
     robot.app.tick = lambda: cycles.append(robot.clock.ms) or tick()
     status_after(sim, 0.999)
-    assert cycles == list(range(0, 1000, 100))
+    assert cycles == list(range(0, 1000, 20))
 
 
 def test_output_does_not_arrive_before_its_time(monkeypatch):
@@ -37,7 +37,7 @@ def test_eyes_move_and_logs_arrive(monkeypatch):
     status_after(sim, 0.5)
     sim.manager.send_position(-1026, 0)
     assert status_after(sim, 1.0)[1][0] == 120
-    assert any(line.startswith("I: Move eyes") for line in sim.manager.get_stdout_buffer())
+    assert any(line.startswith("I: State: tracking") for line in sim.manager.get_stdout_buffer())
 
 
 def test_relax_puts_the_robot_to_sleep_and_is_acknowledged(monkeypatch):

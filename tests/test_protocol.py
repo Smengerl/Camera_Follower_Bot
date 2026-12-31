@@ -72,3 +72,7 @@ def test_encode_decode_round_trip(line):
     encoded = SerialManager.encode_line(line[0], line[1])
     decoded = protocol.decode_line(encoded)
     assert decoded == line
+
+
+def test_status_angles_are_rounded_not_cut_off():
+    assert protocol.encode_status("idle", (89.6, 90.4, 90, 90, 90, 90)) == "S:idle,90,90,90,90,90,90"

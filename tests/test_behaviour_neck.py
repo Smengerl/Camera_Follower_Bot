@@ -5,7 +5,8 @@ from behaviour import tuning
 from behaviour.brain import Brain
 from behaviour.neck import Neck
 
-JUMP = 1026  # pixel error that moves an eye by 30 degrees in one cycle
+# pixel error that moves an eye by 30 degrees in one cycle
+JUMP = round(30 / (tuning.KP * tuning.CYCLE_TIME_S)) + tuning.DEADZONE_EYE
 
 
 @pytest.mark.parametrize("neck, eye, goal", [
@@ -37,7 +38,7 @@ def neck_moved_at(seconds, eye_at):
     def target(t, pose):
         if pose["neck_hor"] != 90:
             moved.append(t)
-        eye = pose["eyes_hor"]
+        eye = round(pose["eyes_hor"])
         if eye == eye_at(t):
             return 0, 0
         return (-JUMP, 0) if eye_at(t) > eye else (JUMP, 0)

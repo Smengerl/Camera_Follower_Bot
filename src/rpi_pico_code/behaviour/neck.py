@@ -60,6 +60,6 @@ class Neck:
         step = tuning.NECK_SPEED_DEG_PER_S * elapsed / 1000.0
         hor = _towards(float(self.hor), float(self.goal_hor), step)
         ver = _towards(float(self.ver), float(self.goal_ver), step)
-        self.hor = tuning.clamp("neck_hor", int(round(hor)))
-        self.ver = tuning.clamp("neck_ver", int(round(ver)))
+        self.hor = tuning.clamp("neck_hor", hor)  # not rounded: small steps would get lost
+        self.ver = tuning.clamp("neck_ver", ver)
         return True
