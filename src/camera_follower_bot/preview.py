@@ -73,7 +73,8 @@ def draw_camera(sight, link, frames_sent):
     else:
         _label(image, f"Connected - Frames sent: {frames_sent} - Press Esc to exit", 10, 25)
 
-    text = f"Error X: {sight.error[0]} px, Error Y: {sight.error[1]} px" if sight.error else "No face detected"
+    text = (f"Face: {sight.error[0]:.1f} deg left, {sight.error[1]:.1f} deg up" if sight.error
+            else "No face detected")
     _label(image, text, 10, image.shape[0] - 20)
 
     color = WHITE if link.is_connected() else (100, 100, 100)
@@ -109,10 +110,9 @@ def direction_at(x, y):
 def draw_room(face, status, lines, world=None, plugged_in=True):
     """The room as seen from the robot: the face, what the robot's camera covers, and the robot."""
     image = np.full((ROOM_HEIGHT, ROOM_WIDTH, 3), ROOM, np.uint8)
-    if status and world and world.width:
+    if status and world and world.fov:
         x, y = room_point(world.gaze(status[1]))
-        half_w = int(world.width / 2 / world.px_per_degree * ROOM_PX_PER_DEGREE)
-        half_h = int(world.height / 2 / world.px_per_degree * ROOM_PX_PER_DEGREE)
+        half_w, half_h = (int(size / 2 * ROOM_PX_PER_DEGREE) for size in world.fov)
         cv2.rectangle(image, (x - half_w, y - half_h), (x + half_w, y + half_h), GREY, 1)
         cv2.drawMarker(image, (x, y), GREY, cv2.MARKER_CROSS, 12, 1)
     if face:

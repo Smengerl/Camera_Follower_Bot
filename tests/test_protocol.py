@@ -7,8 +7,8 @@ from rpi_pico_code import protocol
 
 
 def test_position_round_trip():
-    assert protocol.encode_position(12, -7) == "12,-7\n"
-    assert protocol.decode_line(protocol.encode_position(12, -7)) == (12, -7, False)
+    assert protocol.encode_position(12.3, -7) == "D123,-70\n"  # tenths of a degree on the wire
+    assert protocol.decode_line(protocol.encode_position(12.3, -7)) == (12.3, -7, False)
 
 
 def test_heartbeat_is_valid_and_carries_no_target():
@@ -17,7 +17,8 @@ def test_heartbeat_is_valid_and_carries_no_target():
 
 def test_relax_and_garbage():
     assert protocol.decode_line("RELAX\r\n") == (None, None, True)
-    for line in ("", "12,", "a,b", "--", "1,2,3"):
+    # "12,5" is what a host sends that still counts in pixels
+    for line in ("", "D12,", "Da,b", "--", "D1,2,3", "12,5", "D"):
         assert protocol.decode_line(line) == (None, None, None)
 
 
@@ -33,9 +34,9 @@ def test_broken_status_is_rejected(line):
 
 
 @pytest.mark.parametrize("line,expected", [
-    ((12, -7), "12,-7\n"),
-    ((0, 0), "0,0\n"),
-    ((-5, 10), "-5,10\n"),
+    ((12, -7), "D120,-70\n"),
+    ((0, 0), "D0,0\n"),
+    ((-0.5, 10.04), "D-5,100\n"),
     ((-5, None), None),
     ((None, 10), None),
     ((None, None), None),
@@ -46,13 +47,13 @@ def test_host_encoding(line, expected):
 
 
 @pytest.mark.parametrize("line,expected", [
-    ("12,-7\n", (12, -7, False)),
-    ("0,0\n", (0, 0, False)),
-    ("-5,10\n", (-5, 10, False)),
+    ("D123,-7\n", (12.3, -0.7, False)),
+    ("D0,0\n", (0, 0, False)),
+    ("-5,10\n", (None, None, None)),
     ("badline\n", (None, None, None)),
-    ("-5,10", (-5, 10, False)),
-    ("3,", (None, None, None)),
-    ("2", (None, None, None)),
+    ("D-5,10", (-0.5, 1, False)),
+    ("D3,", (None, None, None)),
+    ("D2", (None, None, None)),
     ("", (None, None, None)),
     ("RELAX\n", (None, None, True)),
     ("-\n", (None, None, False)),

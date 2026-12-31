@@ -75,7 +75,7 @@ def test_a_face_is_sent():
     face = types.SimpleNamespace(bounding_box=box, categories=[types.SimpleNamespace(score=0.9)])
     link = Recorder()
     app.run(link, detector([face]), Capture(1), rotate=False, flip=False)
-    assert link.calls == ["connect", (100, 0), "heartbeat", "close"]
+    assert link.calls == ["connect", pytest.approx((10.23, 0), abs=0.01), "heartbeat", "close"]
 
 
 def test_escape_ends_the_loop(no_window):

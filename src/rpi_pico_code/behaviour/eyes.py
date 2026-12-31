@@ -1,5 +1,5 @@
 """Eyes: move towards the face at a speed proportional to its distance, not at all inside the dead zone."""
-from . import tuning
+from . import mechanics, tuning
 
 
 def _towards(angle, error, seconds):
@@ -10,6 +10,7 @@ def _towards(angle, error, seconds):
 
 
 def follow(hor, ver, x_error, y_error, seconds):
-    """New eye angles after `seconds`; the errors are the face's pixel offset from the image centre."""
-    return (tuning.clamp("eyes_hor", _towards(hor, -x_error, seconds)),
-            tuning.clamp("eyes_ver", _towards(ver, y_error, seconds)))
+    """New eye servo angles after `seconds`; the errors are the face's degrees left of and above the
+    middle of the picture."""
+    return (mechanics.eye_hor_servo(_towards(mechanics.eye_yaw(hor), -x_error, seconds)),
+            mechanics.eye_ver_servo(_towards(mechanics.eye_pitch(ver), y_error, seconds)))

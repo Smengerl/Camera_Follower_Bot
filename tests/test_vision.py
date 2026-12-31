@@ -63,7 +63,7 @@ def test_a_centred_face_has_no_error():
 def test_the_closest_confident_face_is_followed():
     near, weak_but_centred = face(20, 10), face(0, 0, 0.2)
     sight = look(face(-300, -220, 0.95), near, weak_but_centred)
-    assert sight.target is near and sight.error == (-20, -10)
+    assert sight.target is near and sight.error == pytest.approx(vision.angles_from_centre(CX + 20, CY + 10, W, H))
     assert len(sight.faces) == 3  # the others are still shown
 
 
@@ -110,3 +110,9 @@ def test_vision_neither_sends_nor_draws():
     assert not [name for name in imported if "serial" in name or "link" in name or "preview" in name]
     used = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
     assert not used & {"imshow", "waitKey", "namedWindow", "destroyAllWindows", "rectangle", "putText", "circle"}
+
+
+def test_the_error_is_an_angle_and_does_not_depend_on_the_resolution():
+    assert vision.angles_from_centre(0, 240, 640, 480, fov_deg=60) == pytest.approx((30, 0))  # left edge
+    assert vision.angles_from_centre(320, 0, 640, 480, fov_deg=60) == pytest.approx((0, 23.41), abs=0.01)
+    assert vision.angles_from_centre(100, 100, 640, 480) == pytest.approx(vision.angles_from_centre(200, 200, 1280, 960))

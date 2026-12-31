@@ -6,7 +6,7 @@ from behaviour.brain import Brain
 from behaviour.neck import Neck
 
 
-def watch(cycle_ms, picture_ms, seconds, error=(-150, 100)):
+def watch(cycle_ms, picture_ms, seconds, error=(-15, 10)):
     """Poses of a brain that keeps seeing the same error."""
     brain = Brain(0, lambda low, high: high)
     pose = None
@@ -26,7 +26,7 @@ def test_the_eyes_move_at_the_same_speed_at_any_rate(cycle_ms, picture_ms):
 
 def test_without_new_pictures_the_eyes_stop_soon():
     brain = Brain(0, lambda low, high: high)
-    brain.step(20, (-300, 0), True)
+    brain.step(20, (-30, 0), True)
     poses = [brain.step(now, None, True)["eyes_hor"] for now in range(40, 1000, 20)]
     assert poses[-1] == poses[15] < 140
 
@@ -35,7 +35,7 @@ def test_without_new_pictures_the_eyes_stop_soon():
 def test_the_neck_moves_at_its_speed_even_in_tiny_steps(monkeypatch, speed, cycle_ms):
     monkeypatch.setattr(tuning, "NECK_SPEED_DEG_PER_S", speed)
     neck = Neck(0)
-    neck.goal_hor = 160
+    neck.goal_yaw = 160
     for now in range(cycle_ms, 2001, cycle_ms):
         neck.move(now)
-    assert neck.hor == pytest.approx(90 + 2 * speed, abs=0.01) or neck.hor == 160
+    assert neck.yaw == pytest.approx(min(2 * speed, 160), abs=0.01)

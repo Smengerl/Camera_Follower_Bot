@@ -1,5 +1,7 @@
 """The brain's states, and what `behaviour/` and the app are allowed to depend on."""
 import ast
+
+import pytest
 import importlib
 import sys
 from pathlib import Path
@@ -35,7 +37,8 @@ def test_the_eyes_settle_while_the_head_turns():
     brain = make()  # always the largest random value: looks at +30/+15 degrees
     poses = [dict(brain.step(now, None, False)) for now in range(0, 5000, 100)]
     assert poses[31]["eyes_hor"] == 120 and poses[31]["neck_hor"] == 90  # eyes first
-    assert poses[-1]["neck_hor"] == 108 and poses[-1]["eyes_hor"] == 102  # same direction, head turned
+    # the head takes 18 of the 30 degrees, for which its servo has to turn further; same direction
+    assert poses[-1]["neck_hor"] == pytest.approx(90 + 18 * 38 / 28) and poses[-1]["eyes_hor"] == pytest.approx(102)
 
 
 def test_behaviour_imports_nothing_but_itself():
@@ -52,7 +55,7 @@ def test_app_loads_without_machine(monkeypatch):
     importlib.import_module("app")
 
 
-def follow_to_the_side(brain, x_error=-1026, y_error=0, until=4000):
+def follow_to_the_side(brain, x_error=-102.6, y_error=0, until=4000):
     """A face far off centre, long enough for the head to follow."""
     for now in range(0, until, 100):
         brain.step(now, (x_error if now == 100 else 0, y_error if now == 100 else 0), True)
@@ -71,7 +74,7 @@ def test_after_off_the_head_stays_where_it_was():
 
 
 def test_falling_asleep_never_lifts_the_head():
-    brain = follow_to_the_side(make(), x_error=0, y_error=-9999)  # face far below
+    brain = follow_to_the_side(make(), x_error=0, y_error=-999.9)  # face far below
     low = brain.pose["neck_ver"]
     assert low < tuning.SLEEP_NECK_VER
     brain.goodbye()
@@ -82,10 +85,10 @@ def test_falling_asleep_never_lifts_the_head():
 
 def test_the_neck_delay_starts_anew_when_a_face_reappears():
     brain = make()
-    brain.step(100, (-1026, 0), True)  # eyes far off centre, but not for long
+    brain.step(100, (-102.6, 0), True)  # eyes far off centre, but not for long
     for now in range(200, 600, 100):
         brain.step(now, (0, 0), True)
     for now in range(600, 4000, 100):  # face gone, then tracking ends
         brain.step(now, None, True)
-    brain.step(4000, (-1026, 0), True)
+    brain.step(4000, (-102.6, 0), True)
     assert not brain.neck_aimed

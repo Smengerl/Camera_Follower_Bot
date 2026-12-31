@@ -1,5 +1,5 @@
 """The robot's state and, in every state, its pose."""
-from . import eyes, lids, sleep, tuning
+from . import eyes, lids, mechanics, sleep, tuning
 from .blink import Blink
 from .idle import Idle
 from .neck import Neck
@@ -44,7 +44,7 @@ class Brain:
         return ended
 
     def step(self, now_ms, target, connected):
-        """One cycle. `target` is the face's pixel error (x, y) or None.
+        """One cycle. `target` is the face's error (x, y) in degrees or None.
 
         Returns the pose to show, or None while asleep: then the servos are to be released.
         """
@@ -79,7 +79,7 @@ class Brain:
         self.neck.place(now_ms, self.pose["neck_hor"], self.pose["neck_ver"])
         if after_sweep:  # it may have left everything anywhere: eyes jump back, the head returns at its speed
             self.pose["eyes_hor"], self.pose["eyes_ver"] = tuning.default("eyes_hor"), tuning.default("eyes_ver")
-            self.neck.goal_hor, self.neck.goal_ver = tuning.default("neck_hor"), tuning.default("neck_ver")
+            self.neck.look(0, 0)
         if self._connected:
             self.state = IDLE
             self.idle.restart(now_ms + tuning.IDLE_AFTER_MS)
@@ -120,7 +120,7 @@ class Brain:
         if self.state == TRACKING:
             if now_ms - self._face_ms < tuning.ERROR_VALID_MS:
                 hor, ver = eyes.follow(hor, ver, self._error[0], self._error[1], self._seconds)
-            self.neck_aimed = self.neck.watch(now_ms, hor, ver)
+            self.neck_aimed = self.neck.watch(now_ms, mechanics.eye_yaw(hor), mechanics.eye_pitch(ver))
         else:
             hor, ver = self.idle.step(now_ms, self.neck, hor, ver)
         self.neck.move(now_ms)

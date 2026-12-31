@@ -1,5 +1,5 @@
 """Looking around without a face: the eyes jump to a new direction, then the head follows."""
-from . import tuning
+from . import mechanics, tuning
 
 
 class Idle:
@@ -19,14 +19,13 @@ class Idle:
                           self._randint(-tuning.IDLE_GAZE_VER, tuning.IDLE_GAZE_VER))
             self._next_look_ms = now_ms + self._randint(tuning.IDLE_GAZE_MIN_MS, tuning.IDLE_GAZE_MAX_MS)
             self._head_turns_ms = now_ms + tuning.NECK_DELAY_MS
-            return self._eyes(neck.hor, neck.ver)
+            return self._eyes(neck.yaw, neck.pitch)
         if self._head_turns_ms is not None and now_ms >= self._head_turns_ms:
             self._head_turns_ms = None
-            neck.goal_hor = tuning.clamp("neck_hor", int(round(90 + tuning.NECK_HOR_SHARE * self._gaze[0])))
-            neck.goal_ver = tuning.clamp("neck_ver", int(round(90 + tuning.NECK_VER_SHARE * self._gaze[1])))
-            return self._eyes(neck.goal_hor, neck.goal_ver)  # the eyes settle for where the head will be
+            neck.look(tuning.NECK_HOR_SHARE * self._gaze[0], tuning.NECK_VER_SHARE * self._gaze[1])
+            return self._eyes(neck.goal_yaw, neck.goal_pitch)  # the eyes settle for where the head will be
         return hor, ver
 
-    def _eyes(self, neck_hor, neck_ver):
-        return (tuning.clamp("eyes_hor", 90 + self._gaze[0] - (neck_hor - 90)),
-                tuning.clamp("eyes_ver", 90 + self._gaze[1] - (neck_ver - 90)))
+    def _eyes(self, head_yaw, head_pitch):
+        return (mechanics.eye_hor_servo(self._gaze[0] - head_yaw),
+                mechanics.eye_ver_servo(self._gaze[1] - head_pitch))

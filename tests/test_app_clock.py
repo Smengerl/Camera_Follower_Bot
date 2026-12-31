@@ -22,8 +22,8 @@ def test_neck_delay_across_tick_counter_wraparound(bot, start):
         if bot.angle(NECK_HOR) != 90:
             moved.append(t)
         if t >= start and bot.angle(EYE_HOR) < 119:
-            return "-1026,0\n"  # turns the eyes by 30 degrees within a tenth of a second
-        return "0,0\n"  # a face in the centre, so it does not look around
+            return "D-1026,0\n"  # turns the eyes by 30 degrees within a tenth of a second
+        return "D0,0\n"  # a face in the centre, so it does not look around
 
     bot.run(start + 4, script)
     assert start + 1.2 <= moved[0] <= start + 1.8

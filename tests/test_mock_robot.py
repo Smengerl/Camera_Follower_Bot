@@ -35,7 +35,7 @@ def test_output_does_not_arrive_before_its_time(monkeypatch):
 def test_eyes_move_and_logs_arrive(monkeypatch):
     sim = SimClock(monkeypatch)
     status_after(sim, 0.5)
-    sim.manager.send_position(-1026, 0)
+    sim.manager.send_position(-102.6, 0)
     assert status_after(sim, 1.0)[1][0] == 120
     assert any(line.startswith("I: State: tracking") for line in sim.manager.get_stdout_buffer())
 
@@ -59,11 +59,11 @@ def test_webcam_face_is_turned_into_what_the_robot_sees(monkeypatch):
     manager.connect()
     sent = []
     monkeypatch.setattr(manager, "write", sent.append)
-    manager.send_position(-100, 0)  # no status yet: nothing to compare with
+    manager.send_position(-10, 0)  # no status yet: nothing to compare with
     sim.now = 0.5
     manager.read_stdout()
-    manager.send_position(-100, 0)  # face 10 degrees to the right, robot looks straight ahead
-    assert sent == [b"-100,0\n"]
+    manager.send_position(-10, 0)  # face 10 degrees to the right, robot looks straight ahead
+    assert sent == [b"D-100,0\n"]
 
 
 def test_pulling_the_cable_puts_the_robot_to_sleep_and_plugging_wakes_it(monkeypatch):

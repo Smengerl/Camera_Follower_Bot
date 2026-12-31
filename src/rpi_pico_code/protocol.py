@@ -1,6 +1,8 @@
 """Line protocol between host and Pico. Both sides load this file, so it imports nothing."""
 
-# host -> Pico: "x,y" (position error), HEARTBEAT (connected, no face), RELAX
+# host -> Pico: "Dx,y" (where the face is from the middle of the picture, in tenths of a degree,
+# positive left and up), HEARTBEAT (connected, no face), RELAX. The "D" tells degrees from the pixels
+# sent earlier: an old program on either side warns about every line instead of moving wrongly.
 HEARTBEAT = "-"
 RELAX = "RELAX"
 
@@ -19,11 +21,12 @@ STATES = (TRACKING, IDLE, FALLING_ASLEEP, SLEEP, WAKING, HOLD, OFF)
 
 
 def encode_position(x, y):
-    return "%d,%d\n" % (int(x), int(y))
+    """`x`, `y` in degrees."""
+    return "D%d,%d\n" % (round(x * 10), round(y * 10))
 
 
 def decode_line(line):
-    """(x, y, False) position, (None, None, False) heartbeat, (None, None, True) relax,
+    """(x, y, False) position in degrees, (None, None, False) heartbeat, (None, None, True) relax,
     (None, None, None) anything else."""
     line = line.strip()
     if line == RELAX:
@@ -31,8 +34,10 @@ def decode_line(line):
     if line == HEARTBEAT:
         return None, None, False
     try:
-        x, y = line.split(",")
-        return int(x), int(y), False
+        if not line.startswith("D"):
+            raise ValueError
+        x, y = line[1:].split(",")
+        return int(x) / 10, int(y) / 10, False
     except ValueError:
         return None, None, None
 

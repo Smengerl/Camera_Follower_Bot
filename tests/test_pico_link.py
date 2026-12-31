@@ -25,28 +25,28 @@ def make():
 
 def test_incomplete_line_is_buffered_until_the_newline_arrives():
     stdin, reader = make()
-    stdin.feed("12,")
+    stdin.feed("D12,")
     assert reader.read_latest() == (None, None, None)
     stdin.feed("5\n")
-    assert reader.read_latest() == (12, 5, False)
+    assert reader.read_latest() == (1.2, 0.5, False)
 
 
 def test_latest_complete_line_wins():
     stdin, reader = make()
-    stdin.feed("1,1\n2,2\n3,")
-    assert reader.read_latest() == (2, 2, False)
+    stdin.feed("D1,1\nD2,2\nD3,")
+    assert reader.read_latest() == (0.2, 0.2, False)
 
 
 def test_relax_is_not_lost_when_more_lines_follow():
     stdin, reader = make()
-    stdin.feed("RELAX\n1,1\n-\n")
+    stdin.feed("RELAX\nD1,1\n-\n")
     assert reader.read_latest() == (None, None, True)
     assert reader.read_latest() == (None, None, None)
 
 
 def test_overlong_line_is_dropped_as_a_whole():
     stdin, reader = make()
-    stdin.feed("9" * 100 + ",1\n4,4\n")
-    assert reader.read_latest() == (4, 4, False)
+    stdin.feed("9" * 100 + ",1\nD4,4\n")
+    assert reader.read_latest() == (0.4, 0.4, False)
     stdin.feed("9" * 100 + ",1\n")
     assert reader.read_latest() == (None, None, None)

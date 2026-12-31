@@ -4,7 +4,7 @@ import pytest
 from pico_harness import (ENABLE_PIN, EYE_HOR, EYE_VER, LID_LEFT, LID_RIGHT, MODE_PIN, NECK_HOR, NECK_VER,
                           SERVO_PINS)
 
-HEARTBEAT, FACE, NOTHING = "-\n", "0,0\n", None
+HEARTBEAT, FACE, NOTHING = "-\n", "D0,0\n", None
 
 
 def host(*phases):

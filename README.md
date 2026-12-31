@@ -71,7 +71,7 @@ It is designed for hobbyists and developers who want to build a camera-based tra
 ./scripts/test.sh
 ```
 
-4. Connect a microcontroller running MicroPython via USB and upload the whole content of `src/rpi_pico_code/` to the device, including the folder `behaviour/`. `main.py` starts automatically and replaces an older `main.py` (the former `follower_bot.py`); `follower_bot.py` and `input_reader.py` can be deleted from the device. The code uses the `logging` package from [micropython-lib](https://github.com/micropython/micropython-lib); install it on the device if your firmware does not include it. Reboot the microcontroller and leave it connected to your computer.
+4. Connect a microcontroller running MicroPython via USB and upload the whole content of `src/rpi_pico_code/` to the device, including the folder `behaviour/`. `main.py` starts automatically and replaces an older `main.py` (the former `follower_bot.py`); `follower_bot.py` and `input_reader.py` can be deleted from the device. The code uses the `logging` package from [micropython-lib](https://github.com/micropython/micropython-lib); install it on the device if your firmware does not include it. Reboot the microcontroller and leave it connected to your computer. Update the robot and the computer together: if one speaks an older protocol, every line is refused with the warning `Invalid input data`.
 
    How the robot moves (dead zones, neck delay and speed, blink timing, servo limits) is set in `src/rpi_pico_code/behaviour/tuning.py`.
 
@@ -97,6 +97,7 @@ Running the `scripts/run_camera.sh` script you can pass the following parameters
 - `--serial-port` Serial device path (default: /dev/cu.usbmodem101)
 - `--baud` Serial baud rate (default: 115200)
 - `--camera-id` Camera device id for OpenCV (default: 0)
+- `--camera-fov` Horizontal field of view of the camera in degrees (default: 60, not measured). The computer turns pixels into degrees with it; if the eyes move too far, lower it, if they lag behind, raise it.
 - `--simulate [mouse|script|webcam]` Run against a simulated robot instead of the serial port. With `mouse` (default) or `script` no camera and no face model are needed: `./scripts/run_camera.sh --simulate`, then move the mouse in the window. The frame shows what the robot's camera covers, the space bar pulls and plugs the cable. With `webcam` the face found by your webcam is used.
 - `--view3d [ZIP]` Simulation with the robot in 3D in the browser, see below
 - `--sim-neck-ratio`, `--sim-delay` Simulation only: degrees of gaze per degree of neck servo instead of the measured mechanics, and camera delay in seconds (default 0)
@@ -121,7 +122,7 @@ The browser opens, and the usual simulation window stays: move the mouse there t
 The sliders change the values of `tuning.py` in the running simulation. "save to tuning.py" writes them into the file; upload it to the robot to use them there.
 
 How close this is to the real robot:
-- Joint positions and linkages are measured from the print files (`sim/kinematics.py`). The eyes turn one degree per servo degree, the neck turns 28/38 and tilts about half a degree; the right lid (as you see it) opens half as far as the left one while following, because of the formula in `behaviour/lids.py` (issue #16).
+- Joint positions and linkages are measured from the print files (`sim/kinematics.py`). The eyes turn one degree per servo degree, the neck turns 28/38 and tilts about half a degree (the robot counts in degrees of view and converts with these in `behaviour/mechanics.py`); the right lid (as you see it) opens half as far as the left one while following, because of the formula in `behaviour/lids.py` (issue #16).
 - The face is not seen while a lid of the camera eye is in the way, so blinking and looking far up or down show.
 - Servo speeds and accelerations are estimates (`sim/servo.py`). Backlash and the head sagging under its weight are not simulated.
 - Assumed, not checked on a robot: `neck_ver` 90 is the pose of the print files (head leaning back 20 degrees), and `lid_left` is the lid you see on the left. The lower lids have no linkage in the files and are placed so that the eye closes.

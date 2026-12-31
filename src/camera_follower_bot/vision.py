@@ -2,6 +2,7 @@
 
 Draws nothing and sends nothing.
 """
+import math
 from collections import namedtuple
 
 import cv2
@@ -14,8 +15,12 @@ from mediapipe import Image, ImageFormat
 # here have no additional effect.
 MIN_DETECTION_SCORE = 0.5
 
+# The sizes asked of the camera: the same crop, and so the same field of view, every time
+FRAME_WIDTH, FRAME_HEIGHT = 640, 480
+FIELD_OF_VIEW_DEG = 60.0  # horizontal; typical for a webcam, not measured (issue #21)
+
 # image: the oriented frame; faces: all detections; target: the one to follow or None;
-# error: its (x, y) offset from the centre in pixels, positive is left and up, or None
+# error: its (x, y) offset from the centre in degrees, positive is left and up, or None
 Sight = namedtuple("Sight", "image faces target error")
 
 
@@ -29,7 +34,10 @@ def make_face_detector(model_path: str):
 
 
 def open_camera(camera_id: int):
-    return cv2.VideoCapture(camera_id)
+    capture = cv2.VideoCapture(camera_id)
+    capture.set(cv2.CAP_PROP_FRAME_WIDTH, FRAME_WIDTH)  # a camera may ignore this, the angles stay right
+    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, FRAME_HEIGHT)
+    return capture
 
 
 def face_center(detection):
@@ -65,7 +73,14 @@ def select_target(detections, center_x, center_y):
     return best
 
 
-def look(frame, detector, rotate: bool = True, flip: bool = True) -> Sight:
+def angles_from_centre(x, y, width, height, fov_deg=FIELD_OF_VIEW_DEG):
+    """(degrees left, degrees up) of a pixel as the camera sees it, whatever its resolution."""
+    focal = width / 2 / math.tan(math.radians(fov_deg) / 2)  # in pixels
+    return (math.degrees(math.atan((width // 2 - x) / focal)),
+            math.degrees(math.atan((height // 2 - y) / focal)))
+
+
+def look(frame, detector, rotate: bool = True, flip: bool = True, fov_deg: float = FIELD_OF_VIEW_DEG) -> Sight:
     """Orient a BGR frame to match how the camera is mounted and find the face to follow."""
     if rotate:
         frame = cv2.rotate(frame, cv2.ROTATE_180)
@@ -80,6 +95,6 @@ def look(frame, detector, rotate: bool = True, flip: bool = True) -> Sight:
     error = None
     if target is not None:
         face_x, face_y = face_center(target)
-        error = (center_x - face_x, center_y - face_y)
+        error = angles_from_centre(face_x, face_y, frame.shape[1], frame.shape[0], fov_deg)
     return Sight(frame, faces, target, error)
 

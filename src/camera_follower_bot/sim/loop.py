@@ -46,7 +46,6 @@ class WebcamSimulation(SerialManager):
         status = self.get_status()
         if not status:
             return False
-        # shortcut: assumes World.px_per_degree for the webcam, use its field of view when that matters
         self._face = self.world.direction(error_x, error_y)
         seen = self.world.look(time.monotonic(), self._face, seeing(self, status))
         return seen is not None and super().send_position(*seen)

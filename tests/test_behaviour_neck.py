@@ -1,26 +1,33 @@
 """Neck behaviour: time and targets in, angles out. Nothing is faked."""
 import pytest
 
+from behaviour import mechanics
 from behaviour import tuning
 from behaviour.brain import Brain
 from behaviour.neck import Neck
 
-# pixel error that moves an eye by 30 degrees in one cycle
-JUMP = round(30 / (tuning.KP * tuning.CYCLE_TIME_S)) + tuning.DEADZONE_EYE
+# error that moves an eye by 30 degrees in one cycle
+JUMP = 30 / (tuning.KP * tuning.CYCLE_TIME_S) + tuning.DEADZONE_EYE
 
 
-@pytest.mark.parametrize("neck, eye, goal", [
-    (90, 90, 90),     # centered
-    (90, 120, 108),   # head takes 60 % of the gaze direction
-    (108, 102, 108),  # same gaze after the head has moved: same goal
-    (90, 60, 72),     # other side
+@pytest.mark.parametrize("head, eye, goal", [  # degrees of view
+    (0, 0, 0),       # centered
+    (0, 30, 18),     # head takes 60 % of the gaze direction
+    (18, 12, 18),    # same gaze after the head has moved: same goal
+    (0, -30, -18),   # other side
 ])
-@pytest.mark.parametrize("axis", ["hor", "ver"])
-def test_neck_goal_is_a_share_of_the_gaze_direction(axis, neck, eye, goal):
-    head = Neck(0)
-    setattr(head, axis, neck)
-    head.aim(eye if axis == "hor" else 90, eye if axis == "ver" else 90)
-    assert getattr(head, f"goal_{axis}") == goal
+@pytest.mark.parametrize("axis, goal_name", [("yaw", "goal_yaw"), ("pitch", "goal_pitch")])
+def test_neck_goal_is_a_share_of_the_gaze_direction(axis, goal_name, head, eye, goal):
+    neck = Neck(0)
+    setattr(neck, axis, head)
+    neck.aim(eye if axis == "yaw" else 0, eye if axis == "pitch" else 0)
+    assert getattr(neck, goal_name) == pytest.approx(goal)
+
+
+def test_the_neck_goal_stays_within_what_the_linkage_reaches():
+    neck = Neck(0)
+    neck.look(90, -90)
+    assert (neck.goal_yaw, neck.goal_pitch) == pytest.approx((80 * 28 / 38, -19.5))
 
 
 def drive(seconds, target_at):
@@ -57,7 +64,9 @@ def test_neck_delay_restarts_after_a_short_deflection():
 
 
 def follow_face(axis, ratio):
-    """Closed loop with the camera in the eyeball: view = neck * ratio + eye. 10 px per degree."""
+    """Closed loop with the camera in the eyeball: view = head + eye, in degrees. `ratio`: how far the
+    head really turns compared with what mechanics.py assumes."""
+    head_deg = mechanics.head_yaw if axis == "hor" else mechanics.head_pitch
     steps = [(2, 90), (22, 125), (42, 150), (62, 100), (82, 90)]  # (until second, face direction)
     seen = []
 
@@ -66,7 +75,7 @@ def follow_face(axis, ratio):
         face = next((f for until, f in steps if t < until), 90)
         if axis == "ver":
             face = 90 + (face - 90) * 0.6
-        offset = int((90 + ratio * (neck - 90) + (eye - 90) - face) * 10)
+        offset = 90 + ratio * head_deg(neck) + (eye - 90) - face
         seen.append((t, neck))
         return (offset, 0) if axis == "hor" else (0, -offset)
 
@@ -82,7 +91,7 @@ def test_neck_settles_without_swinging(axis, ratio):
 
 
 def test_head_follows_the_face_partially():
-    final = {end: necks[-1] for end, necks in follow_face("hor", 1.0).items()}
-    assert 100 <= final[22] <= 120   # face at 125
-    assert 117 <= final[42] <= 137   # face at 150
-    assert 88 <= final[62] <= 108    # face at 100
+    final = {end: mechanics.head_yaw(necks[-1]) for end, necks in follow_face("hor", 1.0).items()}
+    assert final[22] == pytest.approx(0.6 * 35, abs=10)  # face 35 degrees to the side
+    assert final[42] == pytest.approx(0.6 * 60, abs=10)  # face 60 degrees
+    assert final[62] == pytest.approx(0.6 * 10, abs=10)  # face 10 degrees

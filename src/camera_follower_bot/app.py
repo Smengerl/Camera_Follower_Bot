@@ -6,7 +6,7 @@ from camera_follower_bot import preview, vision
 MIN_SEND_INTERVAL_S = 0.01  # at most ~100 positions per second
 
 
-def run(link, detector, capture, rotate=True, flip=True):
+def run(link, detector, capture, rotate=True, flip=True, fov_deg=vision.FIELD_OF_VIEW_DEG):
     """Follow faces until Esc or the camera ends; then the robot is told goodbye."""
     link.connect()
     frames_sent, last_send = 0, 0.0
@@ -15,7 +15,7 @@ def run(link, detector, capture, rotate=True, flip=True):
             ok, frame = capture.read()
             if not ok:
                 break
-            sight = vision.look(frame, detector, rotate, flip)
+            sight = vision.look(frame, detector, rotate, flip, fov_deg)
 
             link.reconnect_if_needed()  # does not block
             if not link.is_ready():
