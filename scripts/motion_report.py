@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from camera_follower_bot import link  # noqa: E402
 from camera_follower_bot.sim import kinematics, loop  # noqa: E402
+from camera_follower_bot.sim.mock_robot import tuning  # noqa: E402
 from camera_follower_bot.sim.world import World  # noqa: E402
 
 DELAY_S, FPS = 0.15, 30
@@ -26,6 +27,9 @@ def robot(randint=None):
     """(clock, manager, world) of a fresh simulated robot; time only passes when the clock is set."""
     clock = [0.0]
     real_time = link.time
+    habits = {name: getattr(tuning, name) for name in ("LOOK_AWAY_DEG", "IDLE_GLANCE_DEG", "BETWEEN_EYES_DEG")}
+    for name in habits:  # they would blur the numbers about following
+        setattr(tuning, name, 0)
     link.time = types.SimpleNamespace(time=lambda: 1000 + clock[0], sleep=lambda s: clock.__setitem__(0, clock[0] + s))
     try:
         manager = loop.simulated_manager(clock=lambda: clock[0], randint=randint or random.Random(1).randint)
@@ -33,6 +37,8 @@ def robot(randint=None):
         yield clock, manager, World(delay_s=DELAY_S, mechanics=kinematics.gaze, sees=kinematics.camera_sees)
     finally:
         link.time = real_time
+        for name, value in habits.items():
+            setattr(tuning, name, value)
 
 
 def play(face_at, seconds, randint=None):
@@ -70,7 +76,7 @@ def jump(face, start=3.0, seconds=9.0):
 def rising_face():
     """A face moving up slowly to 35 degrees: how long is it lost outside blinks, where does the gaze end?"""
     rows = play(lambda t: (90, 90 + min(35.0, max(0.0, t - 3) * 5)), 16)
-    open_lids = [r for r in rows if r[0] >= 3 and r[4][1][2] != 90]
+    open_lids = [r for r in rows if r[0] >= 3 and abs(r[3][2] - r[4][1][2]) < 5]  # not in the middle of a blink
     hidden = sum(not kinematics.camera_sees(r[3], r[1][1] - r[2][1]) for r in open_lids)
     return {"face_hidden_s": hidden / FPS, "final_error": rows[-1][1][1] - rows[-1][2][1]}
 

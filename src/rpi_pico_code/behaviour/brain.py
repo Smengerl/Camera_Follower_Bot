@@ -1,6 +1,7 @@
 """The robot's state and, in every state, its pose."""
 from . import eyes, lids, mechanics, sleep, tuning
 from .blink import Blink
+from .contact import Contact
 from .idle import Idle
 from .neck import Neck
 
@@ -15,6 +16,7 @@ class Brain:
         self.blink = Blink(randint)
         self.neck = Neck(now_ms)
         self.idle = Idle(randint)
+        self.contact = Contact(randint)
         self.pose = {name: tuning.default(name) for name in tuning.SERVOS}
         self.blinked = False
         self.neck_aimed = False
@@ -137,6 +139,7 @@ class Brain:
             if self.state != TRACKING:
                 self.state = TRACKING
                 self.neck.forget()
+                self.contact.restart(now_ms)
             self._seen(now_ms, error)
         elif self.state == TRACKING and now_ms - self._face_ms >= tuning.IDLE_AFTER_MS:
             self.state = IDLE
@@ -147,7 +150,11 @@ class Brain:
         self.neck_aimed = self.neck.watch(now_ms, self.target[0] - self.neck.goal_yaw,
                                           self.target[1] - self.neck.goal_pitch)
         self.neck.move(now_ms)
-        hor, ver = eyes.follow(self.pose["eyes_hor"], self.pose["eyes_ver"], self.target,
+        look = self.target
+        if self.state == TRACKING:  # the eyes look past the face at times; the target and the head stay on it
+            yaw, pitch = self.contact.aside(now_ms)
+            look = (look[0] + yaw - tuning.BETWEEN_EYES_DEG, look[1] + pitch)
+        hor, ver = eyes.follow(self.pose["eyes_hor"], self.pose["eyes_ver"], look,
                                self.neck.yaw, self.neck.pitch, self._seconds)
 
         self.blinked = self.blink.update(now_ms)

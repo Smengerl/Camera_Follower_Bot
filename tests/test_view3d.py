@@ -118,7 +118,10 @@ def test_other_websites_cannot_reach_it(view):
         assert error.value.code == 403
 
 
-def test_saving_changes_only_the_numbers(tmp_path):
+def test_saving_changes_only_the_numbers(tmp_path, monkeypatch):
+    monkeypatch.undo()  # the values as they are in tuning.py, habits included
+    monkeypatch.setattr(view3d.tuning, "NECK_DELAY_MS", view3d.tuning.NECK_DELAY_MS)
+    monkeypatch.setattr(view3d.tuning, "DEADZONE_EYE", view3d.tuning.DEADZONE_EYE)
     path = tmp_path / "tuning.py"
     original = open(view3d.tuning.__file__, encoding="utf-8").read()
     path.write_text(original, encoding="utf-8")
