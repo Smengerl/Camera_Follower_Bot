@@ -29,6 +29,8 @@ def build_parser():
     p.add_argument('--camera-id', type=int, default=0, help='Camera device id (integer passed to OpenCV)')
     p.add_argument('--simulate', nargs='?', const='mouse', choices=['mouse', 'script', 'webcam'],
                    help='Run against a simulated robot; the face comes from the mouse (default), a script or the webcam')
+    p.add_argument('--camera-fov', type=float, default=60.0,
+                   help='Horizontal field of view of the camera in degrees (default: 60, not measured)')
     p.add_argument('--sim-neck-ratio', type=float,
                    help='Simulation: degrees of gaze per degree of neck, instead of the measured mechanics')
     p.add_argument('--view3d', nargs='?', const=ROBOT_FILES, metavar='ZIP',
@@ -182,7 +184,7 @@ def main(argv=None):
         link = SerialManager(logger_instance=logger, **options)
 
     app.run(link, vision.make_face_detector(args.model_path), vision.open_camera(args.camera_id),
-            rotate=args.rotate180, flip=args.flip)
+            rotate=args.rotate180, flip=args.flip, fov_deg=args.camera_fov)
 
 
 if __name__ == '__main__':

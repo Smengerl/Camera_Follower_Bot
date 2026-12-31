@@ -124,8 +124,8 @@ def test_saving_changes_only_the_numbers(tmp_path):
     path.write_text(original, encoding="utf-8")
     assert view3d.save_values(path) == []
     view3d.set_value("NECK_DELAY_MS", 400)
-    view3d.set_value("KP", 0.05)
+    view3d.set_value("KP", 1.5)
     assert sorted(view3d.save_values(path)) == ["KP", "NECK_DELAY_MS"]
     changed = [(a, b) for a, b in zip(original.splitlines(), path.read_text(encoding="utf-8").splitlines()) if a != b]
-    assert [b.split("#")[0].split() for _, b in changed] == [["KP", "=", "0.05"], ["NECK_DELAY_MS", "=", "400"]]
+    assert [b.split("#")[0].split() for _, b in changed] == [["KP", "=", "1.5"], ["NECK_DELAY_MS", "=", "400"]]
     assert all(a.split("#")[1:] == b.split("#")[1:] for a, b in changed)

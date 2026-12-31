@@ -78,7 +78,7 @@ def test_send_position_formats_and_writes(monkeypatch):
     assert mgr.connect() is True
     ok = mgr.send_position(10, -5)
     assert ok is True
-    assert written['data'] == b'10,-5\n'
+    assert written['data'] == b'D100,-50\n'
 
 
 def test_read_stdout_when_not_connected(monkeypatch):
@@ -544,7 +544,7 @@ def test_heartbeat_only_after_a_second_of_silence(monkeypatch):
     assert mgr.send_heartbeat() is False
     clock[0] += 0.2
     assert mgr.send_heartbeat() is True
-    assert mgr.ser.written == [b"-\n", b"1,2\n", b"-\n"]
+    assert mgr.ser.written == [b"-\n", b"D10,20\n", b"-\n"]
 
 
 def test_status_lines_are_kept_apart_from_the_log(monkeypatch):

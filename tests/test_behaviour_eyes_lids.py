@@ -5,13 +5,13 @@ from behaviour import eyes, lids, tuning
 from behaviour.blink import Blink
 
 
-@pytest.mark.parametrize("x_error, y_error, expected", [
+@pytest.mark.parametrize("x_error, y_error, expected", [  # degrees left and up
     (0, 0, (90, 90)),
-    (25, -25, (90, 90)),          # edge of the dead zone
-    (-125, 125, (93, 93)),        # proportional: 0.3 degrees per second and pixel beyond the dead zone
-    (125, -125, (87, 87)),
-    (-9999, 9999, (140, 140)),    # limits
-    (9999, -9999, (40, 40)),
+    (2.5, -2.5, (90, 90)),            # edge of the dead zone
+    (-12.5, 12.5, (93, 93)),          # proportional: three times the distance beyond the dead zone per second
+    (12.5, -12.5, (87, 87)),
+    (-999, 999, (140, 140)),          # limits
+    (999, -999, (40, 40)),
 ])
 def test_eyes(x_error, y_error, expected):
     assert eyes.follow(90, 90, x_error, y_error, 0.1) == pytest.approx(expected)

@@ -44,11 +44,11 @@ def test_options_reach_the_camera_and_the_link(monkeypatch, tmp_path):
     seen = {}
     monkeypatch.setattr(vision, "make_face_detector", lambda path: seen.update(model=path) or "detector")
     monkeypatch.setattr(vision, "open_camera", lambda camera_id: seen.update(camera=camera_id) or "capture")
-    monkeypatch.setattr(app, "run", lambda link, detector, capture, rotate, flip: seen.update(
-        link=link, rest=(detector, capture, rotate, flip)))
-    rc.main(["--model-path", str(model), "--camera-id", "2", "--no-flip", "--serial-port", "/dev/x", "--baud", "9600"])
+    monkeypatch.setattr(app, "run", lambda link, detector, capture, rotate, flip, fov_deg: seen.update(
+        link=link, rest=(detector, capture, rotate, flip, fov_deg)))
+    rc.main(["--model-path", str(model), "--camera-id", "2", "--no-flip", "--serial-port", "/dev/x", "--baud", "9600", "--camera-fov", "70"])
     assert seen["model"] == str(model) and seen["camera"] == 2
-    assert seen["rest"] == ("detector", "capture", True, False)
+    assert seen["rest"] == ("detector", "capture", True, False, 70)
     assert (seen["link"].port, seen["link"].baud) == ("/dev/x", 9600)
 
 

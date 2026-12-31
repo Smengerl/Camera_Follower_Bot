@@ -33,7 +33,7 @@ def test_nothing_is_relaxed_while_a_computer_is_there(bot):
 
 def test_no_pulse_at_all_while_switched_off(bot):
     switch(bot, OFF)
-    bot.run(10, lambda t: "-2000,2000\n")
+    bot.run(10, lambda t: "D-2000,2000\n")
     assert bot.writes == []
 
 
@@ -44,7 +44,7 @@ def test_switching_off_stops_moving_but_keeps_the_servos_energized(bot):
         if t >= 3:
             switch(bot, OFF)
         seen.update(bot.relaxed)
-        return "-200,0\n"
+        return "D-200,0\n"
 
     bot.run(8, script)
     assert bot.history(EYE_HOR) and max(ms for ms, _, _ in bot.writes) < 3200
